@@ -18143,6 +18143,83 @@
         ]
       }
     },
+    "/v1/wallet/fund/stellar": {
+      "post": {
+        "tags": [
+          "Wallet"
+        ],
+        "summary": "Start a USDC deposit over Stellar.",
+        "description": "Returns the account to send to, the asset and its issuer, and a **memo**. Send exactly\nthat asset to exactly that account with exactly that memo: the memo is the only thing\nthat says the payment is yours. A payment without it, in a different asset, or from a\nlookalike issuer is never credited to anyone.\n\nNo money moves here. The wallet is credited, as a USD balance, when the payment is\nseen on the network — usually within seconds. A payment of a different amount than\nrequested, or one that arrives after `expires_at`, is held for review rather than\ncredited.\n\n404 when the deployment has not enabled Stellar.",
+        "operationId": "fund_stellar_handler",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FundStellarRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Deposit opened; send the USDC as instructed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StellarFundingInstructionResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not use a wallet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Stellar is not enabled in this deployment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
     "/v1/wallet/transfer": {
       "post": {
         "tags": [
@@ -18343,6 +18420,114 @@
           },
           "422": {
             "description": "Validation failed, or the balance (amount plus fee) is too low",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/v1/wallet/withdraw/stellar": {
+      "post": {
+        "tags": [
+          "Wallet"
+        ],
+        "summary": "Withdraw USDC to a Stellar account.",
+        "description": "Reserves the amount plus the platform's withdrawal fee and queues the payment. The\nmoney has not left yet: the wallet is debited immediately so it cannot be spent\ntwice, but the transaction stays pending until the payment is confirmed on the\nnetwork, which a worker does within moments.\n\nThe destination must already exist and hold a USDC trustline to the accepted issuer;\notherwise the reservation is released and the withdrawal fails. The address checksum\nis verified here, so a typo is refused before anything is reserved. **If the\ndestination is an exchange or custodial wallet, send its memo**, or the money\narrives and cannot be credited to you.\n\nRetrying with the same `Idempotency-Key` returns the original receipt and reserves\nnothing a second time. Reusing it for a *different* withdrawal is refused with 409.\n\n404 when the deployment has not enabled Stellar withdrawals.",
+        "operationId": "withdraw_stellar_handler",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Client-generated UUID. Required. Reuse it verbatim when retrying.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithdrawStellarRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Withdrawal accepted and queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WithdrawAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Idempotency-Key header missing or not a UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not use a wallet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The caller has no USD wallet, or Stellar withdrawals are not enabled in this deployment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The key was reused for a different withdrawal, or an earlier attempt is still running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed (including a mistyped address), or the balance (amount plus fee) is too low",
             "content": {
               "application/json": {
                 "schema": {
@@ -21755,6 +21940,20 @@
           "occasionally",
           "very_often"
         ]
+      },
+      "FundStellarRequest": {
+        "type": "object",
+        "description": "Start adding money to the caller's wallet by sending USDC on Stellar.\n\nNo `currency`: USDC is a dollar asset and is credited as a USD balance, so there is\nnothing to choose.",
+        "required": [
+          "amount"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string",
+            "description": "How much USDC the caller intends to send, as a decimal string.",
+            "example": "50.00"
+          }
+        }
       },
       "FundWalletRequest": {
         "type": "object",
@@ -27566,6 +27765,68 @@
           }
         }
       },
+      "StellarFundingInstructionResponse": {
+        "type": "object",
+        "description": "Where and how to send the USDC.\n\n**All four of address, asset, issuer and memo must be exactly as given.** A payment\nto any other address is not ours; one in another asset, or from a lookalike issuer, is\nnever credited; and one without the memo cannot be matched to anyone.",
+        "required": [
+          "reference",
+          "amount",
+          "currency",
+          "platform_account",
+          "asset_code",
+          "asset_issuer",
+          "memo_type",
+          "memo",
+          "expires_at"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string",
+            "description": "The amount the deposit was opened for. Sending a different figure holds the\npayment for review instead of crediting it.",
+            "example": "50.00"
+          },
+          "asset_code": {
+            "type": "string",
+            "description": "The asset to send: always `USDC`.",
+            "example": "USDC"
+          },
+          "asset_issuer": {
+            "type": "string",
+            "description": "The account that issued the `USDC` to send. Anyone can issue a token called\nUSDC; only this issuer's is accepted.",
+            "example": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO 4217 code of the wallet to be credited. Always `USD`.",
+            "example": "USD"
+          },
+          "expires_at": {
+            "type": "string",
+            "description": "After this instant a payment is held for review instead of credited, as an\nRFC 3339 timestamp.",
+            "example": "2026-12-24T10:00:00+00:00"
+          },
+          "memo": {
+            "type": "string",
+            "description": "The memo to attach, **as a string**. It can be up to 2⁶³, which a JSON number\ncannot carry without losing digits in a JavaScript client. Without it the\npayment cannot be matched to this deposit.",
+            "example": "6841020353178215873"
+          },
+          "memo_type": {
+            "type": "string",
+            "description": "The memo type to attach: always `id`.",
+            "example": "id"
+          },
+          "platform_account": {
+            "type": "string",
+            "description": "The Stellar account to send to.",
+            "example": "GAMX62ZD4FWIKMWGVPEDR6WNL2TYTPQMO2ZJEAZUAON7VCZ5G2GWDF7W"
+          },
+          "reference": {
+            "type": "string",
+            "description": "**Our** reference for this deposit.",
+            "example": "kc_9f8e7d6c5b4a39281706f5e4d3c2b1a0"
+          }
+        }
+      },
       "StoreCategoryAssignmentAck": {
         "type": "object",
         "description": "Acknowledges a store↔category assignment change.",
@@ -29321,6 +29582,42 @@
             "type": "string",
             "description": "Nigerian bank code (NIP), three digits.",
             "example": "058"
+          }
+        }
+      },
+      "WithdrawStellarRequest": {
+        "type": "object",
+        "description": "Withdraw USDC from the caller's wallet to a Stellar account.",
+        "required": [
+          "amount",
+          "address"
+        ],
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "The destination Stellar account: `G` followed by 55 characters. The checksum is\nverified, so a mistyped address is refused here, before any money is reserved.\nThe account must already exist and hold a USDC trustline.",
+            "example": "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H"
+          },
+          "amount": {
+            "type": "string",
+            "description": "Amount to receive, in USD (= USDC). The wallet is debited this **plus** the\nplatform's withdrawal fee, which the client cannot set.",
+            "example": "50.00"
+          },
+          "memo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The memo. A whole number for `id`; up to 28 bytes of text for `text`; omitted\nfor `none`.",
+            "example": "123456789"
+          },
+          "memo_type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`none` (the default), `id` or `text`. **Exchanges and custodial wallets share\none address among all their customers and need their memo**; without it the\nmoney arrives and cannot be credited to you.",
+            "example": "id"
           }
         }
       },
