@@ -10,6 +10,7 @@ mod config;
 mod db;
 mod http;
 mod shutdown;
+mod stellar_workers;
 mod telemetry;
 mod wiring;
 

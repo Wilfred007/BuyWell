@@ -2,9 +2,12 @@
 //! `SecretString::validated` so a missing/short/placeholder secret fails fast
 //!; no secret ever has a default.
 
+mod stellar;
+
 use kudicall_common::{Currency, Money, SecretError, SecretString};
 use kudicall_infra::livekit::{SipTrunkMap, SipTrunkRoute};
 use kudicall_infra::push::ApnsEnvironment;
+pub use stellar::StellarSettings;
 
 const MAX_PROVIDER_TIMEOUT_SECS: u64 = 120;
 const MAX_LIVEKIT_TOKEN_TTL_SECS: u64 = 86_400;
@@ -258,6 +261,9 @@ pub struct Config {
     /// cannot serve the WS layer without it, so an unset value fails the
     /// boot rather than degrading to a silently-noop publisher.
     pub redis_url: String,
+    /// The Stellar USDC rail. `None` unless `STELLAR_ENABLED=true`; see
+    /// [`StellarSettings`].
+    pub stellar: Option<StellarSettings>,
 }
 
 /// Why configuration failed to load. Never carries a secret value.
@@ -696,6 +702,16 @@ impl Config {
 
         let redis_url = get("REDIS_URL").ok_or(ConfigError::Missing("REDIS_URL"))?;
 
+        let stellar = stellar::build(
+            &get,
+            environment,
+            &stellar::OutboxSchedule {
+                base_secs: outbox_backoff_base_secs,
+                max_secs: outbox_backoff_max_secs,
+                max_attempts: outbox_backoff_max_attempts,
+            },
+        )?;
+
         Ok(Config {
             environment,
             host,
@@ -769,6 +785,7 @@ impl Config {
             r2_secret_access_key,
             r2_public_url,
             redis_url,
+            stellar,
         })
     }
 }
@@ -822,11 +839,13 @@ where
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::collections::HashMap;
 
-    fn getter(map: HashMap<&'static str, &'static str>) -> impl Fn(&str) -> Option<String> {
+    pub(crate) fn getter(
+        map: HashMap<&'static str, &'static str>,
+    ) -> impl Fn(&str) -> Option<String> {
         move |k| map.get(k).map(|v| v.to_string())
     }
 
@@ -845,7 +864,7 @@ mod tests {
 
     /// A fully-valid map: everything required to boot, including the admin
     /// bootstrap and admin email-OTP settings.
-    fn full_valid_map() -> HashMap<&'static str, &'static str> {
+    pub(crate) fn full_valid_map() -> HashMap<&'static str, &'static str> {
         let mut m = valid_map_with_termii();
         m.insert("TERMII_EMAIL_CONFIG_ID", "email-config-123");
         m.insert("ADMIN_EMAIL", "admin@kudicall.com");
