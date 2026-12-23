@@ -69,6 +69,18 @@ data:
   # The disbursement wallet payouts are funded from. Required, no default.
   MONNIFY_SOURCE_ACCOUNT: "REPLACE_WITH_MONNIFY_SOURCE_ACCOUNT"
 
+  # --- Stellar USDC rail (optional; off unless STELLAR_ENABLED is "true") ---
+  # With the rail off, keep every other STELLAR_* line commented out: a value set
+  # while it is off is refused at boot (it usually means STELLAR_ENABLED is mistyped).
+  # The signing key is a Secret, not here — see secret.example.yaml.
+  STELLAR_ENABLED: "false"
+  # STELLAR_HORIZON_URL: "https://horizon-testnet.stellar.org"
+  # `testnet` only outside production; `public` only inside it. Boot refuses the rest.
+  # STELLAR_NETWORK: "testnet"
+  # STELLAR_PLATFORM_ACCOUNT: "REPLACE_WITH_PLATFORM_ACCOUNT"
+  # STELLAR_USDC_ISSUER: "REPLACE_WITH_USDC_ISSUER"
+  # STELLAR_WITHDRAWAL_FEE_USD: "REPLACE_WITH_FEE"   # only with STELLAR_SIGNING_KEY
+
   # --- Outbox worker (Config defaults; P7-12) ---
   OUTBOX_BATCH_SIZE: "20"
   OUTBOX_POLL_INTERVAL_SECS: "15"

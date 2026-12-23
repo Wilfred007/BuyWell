@@ -474,6 +474,29 @@ pub enum DomainError {
     #[error("invalid funding reference")]
     InvalidFundingReference,
 
+    /// A Stellar account id was not a well-shaped `G…` public key.
+    #[error("invalid stellar address")]
+    InvalidStellarAddress,
+
+    /// A Stellar transaction hash was not 64 lowercase hex characters.
+    #[error("invalid stellar transaction hash")]
+    InvalidStellarTxHash,
+
+    /// A Stellar memo had an unknown type, a missing value, or an id outside
+    /// the unsigned 64-bit range.
+    #[error("invalid stellar memo")]
+    InvalidStellarMemo,
+
+    /// A Stellar asset code was not 1 to 12 alphanumeric characters.
+    #[error("invalid stellar asset")]
+    InvalidStellarAsset,
+
+    /// An observed Stellar payment was internally inconsistent — a
+    /// non-positive amount, more than seven decimal places, or an operation
+    /// index outside the stored range.
+    #[error("invalid stellar payment")]
+    InvalidStellarPayment,
+
     /// A provider reported a payment against a reference we have no record of
     /// asking for. Crediting it would mean guessing whose money it is.
     #[error("no funding intent for reference {reference}")]

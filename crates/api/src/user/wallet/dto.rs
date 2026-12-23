@@ -20,11 +20,19 @@ use actix_web::body::BoxBody;
 use actix_web::{HttpRequest, HttpResponse, Responder};
 use kudicall_app::wallet::get_balance::WalletBalance;
 use kudicall_app::wallet::start_funding::{FundingInstruction, StartFundingCommand};
+use kudicall_app::wallet::start_stellar_funding::{
+    StartStellarFundingCommand, StellarFundingInstruction,
+};
 use kudicall_app::wallet::transfer_funds::{TransferCommand, TransferContext, TransferReceipt};
-use kudicall_app::wallet::withdraw_funds::{WithdrawFundsCommand, WithdrawalReceipt};
+use kudicall_app::wallet::withdraw_funds::{
+    WithdrawFundsCommand, WithdrawToStellarCommand, WithdrawalReceipt,
+};
 use kudicall_common::{Currency, IdempotencyKey, Money, UserId};
 use kudicall_domain::wallet::port::RequestFingerprint;
 use kudicall_domain::wallet::service::withdrawal::PayoutDestination;
+use kudicall_domain::wallet::value_object::{
+    StellarAddress, StellarMemo, StellarPayoutDestination,
+};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -723,5 +731,205 @@ mod tests {
         assert_eq!(rendered.total_debited, "5010.00");
         assert_eq!(rendered.available_balance, "2490.50");
         assert_eq!(rendered.currency, "NGN");
+    }
+}
+
+// ── Stellar (USDC) ────────────────────────────────────────────────────────
+
+/// Start adding money to the caller's wallet by sending USDC on Stellar.
+///
+/// No `currency`: USDC is a dollar asset and is credited as a USD balance, so there is
+/// nothing to choose.
+#[derive(Debug, Deserialize, Validate, ToSchema)]
+pub struct FundStellarRequest {
+    /// How much USDC the caller intends to send, as a decimal string.
+    #[schema(example = "50.00", value_type = String)]
+    #[validate(length(min = 1, message = "is required"))]
+    pub amount: String,
+}
+
+impl FundStellarRequest {
+    /// Build the command for the authenticated caller.
+    pub fn into_command(self, user_id: UserId) -> Result<StartStellarFundingCommand, ApiError> {
+        Ok(StartStellarFundingCommand {
+            user_id,
+            amount: parse_money(&self.amount, "USD")?,
+        })
+    }
+}
+
+/// Where and how to send the USDC.
+///
+/// **All four of address, asset, issuer and memo must be exactly as given.** A payment
+/// to any other address is not ours; one in another asset, or from a lookalike issuer, is
+/// never credited; and one without the memo cannot be matched to anyone.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct StellarFundingInstructionResponse {
+    /// **Our** reference for this deposit.
+    #[schema(example = "kc_9f8e7d6c5b4a39281706f5e4d3c2b1a0")]
+    pub reference: String,
+    /// The amount the deposit was opened for. Sending a different figure holds the
+    /// payment for review instead of crediting it.
+    #[schema(example = "50.00", value_type = String)]
+    pub amount: String,
+    /// ISO 4217 code of the wallet to be credited. Always `USD`.
+    #[schema(example = "USD")]
+    pub currency: String,
+    /// The Stellar account to send to.
+    #[schema(example = "GAMX62ZD4FWIKMWGVPEDR6WNL2TYTPQMO2ZJEAZUAON7VCZ5G2GWDF7W")]
+    pub platform_account: String,
+    /// The asset to send: always `USDC`.
+    #[schema(example = "USDC")]
+    pub asset_code: String,
+    /// The account that issued the `USDC` to send. Anyone can issue a token called
+    /// USDC; only this issuer's is accepted.
+    #[schema(example = "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN")]
+    pub asset_issuer: String,
+    /// The memo type to attach: always `id`.
+    #[schema(example = "id")]
+    pub memo_type: String,
+    /// The memo to attach, **as a string**. It can be up to 2⁶³, which a JSON number
+    /// cannot carry without losing digits in a JavaScript client. Without it the
+    /// payment cannot be matched to this deposit.
+    #[schema(example = "6841020353178215873")]
+    pub memo: String,
+    /// After this instant a payment is held for review instead of credited, as an
+    /// RFC 3339 timestamp.
+    #[schema(example = "2026-12-24T10:00:00+00:00")]
+    pub expires_at: String,
+}
+
+impl From<StellarFundingInstruction> for StellarFundingInstructionResponse {
+    fn from(instruction: StellarFundingInstruction) -> Self {
+        Self {
+            reference: instruction.reference,
+            amount: render_amount(instruction.amount),
+            currency: instruction.amount.currency().code().to_string(),
+            platform_account: instruction.platform_account.as_str().to_string(),
+            asset_code: instruction.asset_code,
+            asset_issuer: instruction.asset_issuer.as_str().to_string(),
+            memo_type: "id".to_string(),
+            memo: instruction.memo.to_string(),
+            expires_at: instruction.expires_at.to_rfc3339(),
+        }
+    }
+}
+
+impl Responder for StellarFundingInstructionResponse {
+    type Body = BoxBody;
+
+    /// **202 Accepted**: an intent is recorded and no money has moved. The wallet is
+    /// credited when the payment is seen on the network.
+    fn respond_to(self, _req: &HttpRequest) -> HttpResponse<Self::Body> {
+        HttpResponse::Accepted().json(self)
+    }
+}
+
+/// Withdraw USDC from the caller's wallet to a Stellar account.
+#[derive(Debug, Deserialize, Validate, ToSchema)]
+pub struct WithdrawStellarRequest {
+    /// Amount to receive, in USD (= USDC). The wallet is debited this **plus** the
+    /// platform's withdrawal fee, which the client cannot set.
+    #[schema(example = "50.00", value_type = String)]
+    #[validate(length(min = 1, message = "is required"))]
+    pub amount: String,
+
+    /// The destination Stellar account: `G` followed by 55 characters. The checksum is
+    /// verified, so a mistyped address is refused here, before any money is reserved.
+    /// The account must already exist and hold a USDC trustline.
+    #[schema(example = "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H")]
+    #[validate(length(equal = 56, message = "must be a 56-character Stellar account id"))]
+    pub address: String,
+
+    /// `none` (the default), `id` or `text`. **Exchanges and custodial wallets share
+    /// one address among all their customers and need their memo**; without it the
+    /// money arrives and cannot be credited to you.
+    #[serde(default)]
+    #[schema(example = "id")]
+    pub memo_type: Option<String>,
+
+    /// The memo. A whole number for `id`; up to 28 bytes of text for `text`; omitted
+    /// for `none`.
+    #[serde(default)]
+    #[schema(example = "123456789")]
+    pub memo: Option<String>,
+}
+
+impl WithdrawStellarRequest {
+    /// Build the command, given the authenticated caller and their key.
+    pub fn into_command(
+        self,
+        user: UserId,
+        idempotency_key: IdempotencyKey,
+    ) -> Result<WithdrawToStellarCommand, ApiError> {
+        let amount = parse_money(&self.amount, "USD")?;
+
+        let address = StellarAddress::parse_verified(self.address.trim()).map_err(|_| {
+            field_error(
+                "address",
+                "must be a valid Stellar account id (G…, 56 characters, checksum included)",
+            )
+        })?;
+
+        let memo = parse_memo(self.memo_type.as_deref(), self.memo.as_deref())?;
+        let destination = StellarPayoutDestination::new(address, memo.clone())
+            .map_err(|_| field_error("memo", "is not an acceptable memo"))?;
+
+        // The same caller, figure, address and memo is "the same request"; a key reused
+        // with any of them changed is a conflict, not a retry.
+        let fingerprint = RequestFingerprint::new(format!(
+            "{}:{}:{}:{}:{}:{}",
+            user,
+            amount.amount(),
+            amount.currency().code(),
+            destination.address(),
+            memo.memo_type(),
+            memo.value().unwrap_or_default(),
+        ));
+
+        Ok(WithdrawToStellarCommand {
+            user,
+            amount,
+            destination,
+            idempotency_key,
+            fingerprint,
+        })
+    }
+}
+
+fn field_error(field: &str, message: &str) -> ApiError {
+    ApiError::validation(vec![FieldError {
+        field: field.to_string(),
+        message: message.to_string(),
+    }])
+}
+
+/// Read the client's `memo_type` and `memo` into a memo, refusing a combination that
+/// makes no sense instead of guessing: a `memo` with no type is more likely a client
+/// that forgot `memo_type` than one that wants no memo, and guessing wrong sends money
+/// the recipient cannot attribute.
+fn parse_memo(memo_type: Option<&str>, memo: Option<&str>) -> Result<StellarMemo, ApiError> {
+    match (memo_type.map(str::trim).unwrap_or("none"), memo) {
+        ("none", None) => Ok(StellarMemo::None),
+        ("none", Some(_)) => Err(field_error(
+            "memo",
+            "must be omitted when memo_type is none; set memo_type to id or text to send a memo",
+        )),
+        ("id", Some(value)) => value
+            .trim()
+            .parse::<u64>()
+            .map(StellarMemo::Id)
+            .map_err(|_| {
+                field_error(
+                    "memo",
+                    "must be a whole number from 0 to 18446744073709551615",
+                )
+            }),
+        ("text", Some(value)) if !value.is_empty() && value.len() <= 28 => {
+            Ok(StellarMemo::Text(value.to_string()))
+        }
+        ("text", Some(_)) => Err(field_error("memo", "must be 1 to 28 bytes of text")),
+        ("id" | "text", None) => Err(field_error("memo", "is required for this memo_type")),
+        _ => Err(field_error("memo_type", "must be none, id or text")),
     }
 }

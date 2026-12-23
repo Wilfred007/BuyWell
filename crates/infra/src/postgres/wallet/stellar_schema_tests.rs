@@ -343,3 +343,35 @@ async fn a_transaction_hash_must_be_64_lowercase_hex_characters(pool: PgPool) {
     .expect_err("a malformed hash cannot be looked up on Horizon later");
     assert_eq!(sqlstate(error), "23514");
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_outbox_accepts_every_kind_the_domain_defines(pool: PgPool) {
+    // The guard for a whole class of bug: a new `OutboxMessageKind` that the table's
+    // CHECK does not allow is rejected only when the first real message is written, which
+    // for a withdrawal is after the user's money has been reserved.
+    for kind in kudicall_domain::wallet::port::OutboxMessageKind::ALL {
+        sqlx::query(
+            "INSERT INTO outbox (id, kind, payload, status, next_attempt_at, created_at)
+             VALUES ($1, $2, '{}'::jsonb, 'pending', now(), now())",
+        )
+        .bind(Uuid::new_v4())
+        .bind(kind.as_str())
+        .execute(&pool)
+        .await
+        .unwrap_or_else(|error| panic!("the outbox refused kind `{}`: {error}", kind.as_str()));
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_outbox_still_refuses_a_kind_nobody_defined(pool: PgPool) {
+    let error = sqlx::query(
+        "INSERT INTO outbox (id, kind, payload, status, next_attempt_at, created_at)
+         VALUES ($1, 'wire_transfer', '{}'::jsonb, 'pending', now(), now())",
+    )
+    .bind(Uuid::new_v4())
+    .execute(&pool)
+    .await
+    .expect_err("widening the CHECK must not remove it");
+
+    assert_eq!(sqlstate(error), "23514");
+}

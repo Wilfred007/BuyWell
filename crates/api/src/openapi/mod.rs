@@ -261,6 +261,8 @@ impl Modify for BearerAuthAddon {
         crate::user::wallet::handlers::fund_handler,
         crate::user::wallet::handlers::balance_handler,
         crate::user::wallet::handlers::withdraw_handler,
+        crate::user::wallet::handlers::fund_stellar_handler,
+        crate::user::wallet::handlers::withdraw_stellar_handler,
         crate::webhook::monnify::monnify_webhook_handler,
         crate::webhook::paystack::paystack_webhook_handler,
         crate::user::catalog::discovery_handlers::browse_keywords_handler,
@@ -616,6 +618,9 @@ impl Modify for BearerAuthAddon {
         crate::user::wallet::dto::BalanceResponse,
         crate::user::wallet::dto::WithdrawRequest,
         crate::user::wallet::dto::WithdrawAccepted,
+        crate::user::wallet::dto::FundStellarRequest,
+        crate::user::wallet::dto::StellarFundingInstructionResponse,
+        crate::user::wallet::dto::WithdrawStellarRequest,
         crate::webhook::monnify::MonnifyWebhookAck,
         crate::webhook::paystack::WebhookAck,
         crate::webhook::livekit::LiveKitWebhookAck,
@@ -1063,6 +1068,11 @@ mod tests {
             ("WithdrawAccepted", "fee"),
             ("WithdrawAccepted", "total_debited"),
             ("WithdrawAccepted", "available_balance"),
+            ("FundStellarRequest", "amount"),
+            ("StellarFundingInstructionResponse", "amount"),
+            ("WithdrawStellarRequest", "amount"),
+            // Up to 2^63: a JSON number would lose digits in a JavaScript client.
+            ("StellarFundingInstructionResponse", "memo"),
         ] {
             assert_eq!(
                 schemas[schema]["properties"][field]["type"], "string",

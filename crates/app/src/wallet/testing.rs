@@ -18,16 +18,23 @@ use kudicall_common::{
 };
 use kudicall_domain::error::DomainError;
 use kudicall_domain::wallet::entity::{
-    BalanceSnapshot, FundingIntent, LedgerAccount, LedgerTransaction, Wallet,
+    BalanceSnapshot, FundingIntent, LedgerAccount, LedgerTransaction, StellarObservedPayment,
+    Wallet,
 };
 use kudicall_domain::wallet::port::{
     CachedResponse, ChargeAuthorization, ChargeEvent, ChargeProvider, ChargeRequest,
     ChargeWebhookGateway, ClaimedOutboxMessage, FundingIntentRepository, IdempotencyOutcome,
-    LedgerRepository, Outbox, OutboxMessage, OutboxMessageKind, PaymentProvider,
-    PayoutAcknowledgement, PayoutEvent, PayoutProvider, PayoutWebhookGateway, RequestFingerprint,
-    WalletRepository, WalletTx, WalletUnitOfWork, WebhookClaim, WebhookEventStore,
+    LedgerRepository, MemoClaim, ObservationClaim, ObservationStatus, Outbox, OutboxMessage,
+    OutboxMessageKind, PaymentProvider, PayoutAcknowledgement, PayoutEvent, PayoutProvider,
+    PayoutWebhookGateway, RecordedObservation, RequestFingerprint, StellarFundingIntents,
+    StellarObservedPaymentStore, StellarPaymentFeed, StellarPaymentFetcher, StellarPaymentPage,
+    StellarPayoutResult, StellarPayoutSender, StellarWatcherCursorStore, WalletRepository,
+    WalletTx, WalletUnitOfWork, WebhookClaim, WebhookEventStore,
 };
+use kudicall_domain::wallet::service::stellar_deposit::DepositDecision;
+use kudicall_domain::wallet::service::withdrawal::StellarPayoutInstruction;
 use kudicall_domain::wallet::value_object::{EntryDirection, LedgerAccountKind};
+use kudicall_domain::wallet::value_object::{StellarAddress, StellarTxHash};
 
 /// A stored idempotency claim.
 #[derive(Clone, Debug)]
@@ -1171,5 +1178,286 @@ impl kudicall_domain::realtime::RealtimePublisher for FakeRealtimePublisher {
             .expect("not poisoned")
             .push((user_id, event));
         Ok(())
+    }
+}
+
+/// The memos allocated so far, alongside the shared intents.
+pub type SharedMemos = Arc<Mutex<HashMap<i64, String>>>;
+
+/// In-memory [`StellarFundingIntents`], backed by the same intent list the
+/// Paystack fake uses so a test can read an intent back through either.
+pub struct FakeStellarFundingIntents {
+    /// The shared intents.
+    pub intents: SharedIntents,
+    /// Which reference owns each memo.
+    pub memos: SharedMemos,
+}
+
+impl FakeStellarFundingIntents {
+    /// Wrap shared state.
+    pub fn new(intents: SharedIntents, memos: SharedMemos) -> Self {
+        Self { intents, memos }
+    }
+}
+
+#[async_trait]
+impl StellarFundingIntents for FakeStellarFundingIntents {
+    async fn create(&self, intent: &FundingIntent, memo: i64) -> Result<MemoClaim, DomainError> {
+        let mut memos = self
+            .memos
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if memos.contains_key(&memo) {
+            return Ok(MemoClaim::MemoTaken);
+        }
+        let mut intents = self
+            .intents
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if intents
+            .iter()
+            .any(|stored| stored.reference() == intent.reference())
+        {
+            return Err(DomainError::Storage(
+                "duplicate funding reference".to_string(),
+            ));
+        }
+        memos.insert(memo, intent.reference().to_string());
+        intents.push(intent.clone());
+        Ok(MemoClaim::Created)
+    }
+
+    async fn find_by_memo(&self, memo: i64) -> Result<Option<FundingIntent>, DomainError> {
+        let memos = self
+            .memos
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let Some(reference) = memos.get(&memo) else {
+            return Ok(None);
+        };
+        Ok(self
+            .intents
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .iter()
+            .find(|intent| intent.reference() == reference)
+            .cloned())
+    }
+}
+
+/// One recorded observation, with everything a test might assert on.
+#[derive(Clone, Debug)]
+pub struct RecordedStellarObservation {
+    /// The payment's `tx_hash:op_index`.
+    pub reference: String,
+    /// The stored status label.
+    pub status: &'static str,
+    /// The stored reason, absent for a credit.
+    pub reason: Option<String>,
+    /// The ledger entry a credit made.
+    pub ledger_transaction_id: Option<LedgerTransactionId>,
+}
+
+/// The observations recorded so far.
+pub type SharedObservations = Arc<Mutex<Vec<RecordedStellarObservation>>>;
+
+/// In-memory [`StellarObservedPaymentStore`].
+pub struct FakeStellarObservedPaymentStore {
+    /// The shared observations.
+    pub observations: SharedObservations,
+}
+
+impl FakeStellarObservedPaymentStore {
+    /// Wrap a shared list.
+    pub fn new(observations: SharedObservations) -> Self {
+        Self { observations }
+    }
+}
+
+#[async_trait]
+impl StellarObservedPaymentStore for FakeStellarObservedPaymentStore {
+    async fn find(
+        &self,
+        tx_hash: &StellarTxHash,
+        op_index: u32,
+    ) -> Result<Option<RecordedObservation>, DomainError> {
+        let reference = format!("{tx_hash}:{op_index}");
+        Ok(self
+            .observations
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .iter()
+            .find(|observation| observation.reference == reference)
+            .map(|observation| RecordedObservation {
+                status: match observation.status {
+                    "credited" => ObservationStatus::Credited,
+                    "pending_review" => ObservationStatus::PendingReview,
+                    "unmatched" => ObservationStatus::Unmatched,
+                    _ => ObservationStatus::Rejected,
+                },
+                ledger_transaction_id: observation.ledger_transaction_id,
+            }))
+    }
+
+    async fn record(
+        &self,
+        payment: &StellarObservedPayment,
+        decision: &DepositDecision,
+        ledger_transaction_id: Option<LedgerTransactionId>,
+    ) -> Result<ObservationClaim, DomainError> {
+        // The table's own CHECKs, restated: a credit has a ledger entry and
+        // nothing else does. A fake that accepted anything would let a use case
+        // pass here and fail against Postgres.
+        let is_credit = decision.status() == "credited";
+        if is_credit != ledger_transaction_id.is_some() {
+            return Err(DomainError::Storage(
+                "stellar_observed_payments_credit_has_ledger_transaction".to_string(),
+            ));
+        }
+
+        let mut observations = self
+            .observations
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let reference = payment.reference();
+        if observations.iter().any(|o| o.reference == reference) {
+            return Ok(ObservationClaim::AlreadyRecorded);
+        }
+        observations.push(RecordedStellarObservation {
+            reference,
+            status: decision.status(),
+            reason: decision.reason(),
+            ledger_transaction_id,
+        });
+        Ok(ObservationClaim::New)
+    }
+}
+
+/// A fixed answer for [`StellarPaymentFetcher`].
+pub struct FakeStellarPaymentFetcher {
+    /// What Horizon "says". `Err` is returned as a storage failure.
+    pub payments: Result<Vec<StellarObservedPayment>, String>,
+}
+
+#[async_trait]
+impl StellarPaymentFetcher for FakeStellarPaymentFetcher {
+    async fn list_since(
+        &self,
+        _since: chrono::DateTime<chrono::Utc>,
+    ) -> Result<Vec<StellarObservedPayment>, DomainError> {
+        self.payments.clone().map_err(DomainError::Storage)
+    }
+}
+
+/// A scripted [`StellarPaymentFeed`]: hands out its pages in order, remembering
+/// the cursor each call asked for.
+pub struct FakeStellarPaymentFeed {
+    /// Pages still to hand out. An empty queue answers with a caught-up page.
+    pub pages: Mutex<Vec<Result<StellarPaymentPage, String>>>,
+    /// The cursor each call was made with, in order.
+    pub requested: Mutex<Vec<Option<String>>>,
+}
+
+impl FakeStellarPaymentFeed {
+    /// A feed that will answer with `pages`, then report being caught up.
+    pub fn new(pages: Vec<Result<StellarPaymentPage, String>>) -> Self {
+        Self {
+            pages: Mutex::new(pages),
+            requested: Mutex::new(Vec::new()),
+        }
+    }
+}
+
+#[async_trait]
+impl StellarPaymentFeed for FakeStellarPaymentFeed {
+    async fn next_page(
+        &self,
+        _account: &StellarAddress,
+        cursor: Option<&str>,
+    ) -> Result<StellarPaymentPage, DomainError> {
+        self.requested
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .push(cursor.map(str::to_string));
+        let mut pages = self
+            .pages
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if pages.is_empty() {
+            return Ok(StellarPaymentPage {
+                payments: vec![],
+                next_cursor: None,
+                caught_up: true,
+            });
+        }
+        pages.remove(0).map_err(DomainError::Storage)
+    }
+}
+
+/// In-memory [`StellarWatcherCursorStore`].
+#[derive(Default)]
+pub struct FakeStellarCursorStore {
+    /// The stored token, and every token ever saved, in order.
+    pub saved: Mutex<Vec<String>>,
+}
+
+#[async_trait]
+impl StellarWatcherCursorStore for FakeStellarCursorStore {
+    async fn load(&self, _account: &StellarAddress) -> Result<Option<String>, DomainError> {
+        Ok(self
+            .saved
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .last()
+            .cloned())
+    }
+
+    async fn save(&self, _account: &StellarAddress, paging_token: &str) -> Result<(), DomainError> {
+        self.saved
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .push(paging_token.to_string());
+        Ok(())
+    }
+}
+
+/// A scripted [`StellarPayoutSender`]: answers each call from its script, in order,
+/// and remembers every instruction it was handed.
+pub struct FakeStellarPayoutSender {
+    /// Answers still to give. `Err` is returned as a storage failure. An empty
+    /// script answers `Pending`, the safe default.
+    pub script: Mutex<Vec<Result<StellarPayoutResult, String>>>,
+    /// Every instruction sent, in order.
+    pub sent: Mutex<Vec<StellarPayoutInstruction>>,
+}
+
+impl FakeStellarPayoutSender {
+    /// A sender that will answer with `script`.
+    pub fn new(script: Vec<Result<StellarPayoutResult, String>>) -> Self {
+        Self {
+            script: Mutex::new(script),
+            sent: Mutex::new(Vec::new()),
+        }
+    }
+}
+
+#[async_trait]
+impl StellarPayoutSender for FakeStellarPayoutSender {
+    async fn send(
+        &self,
+        instruction: &StellarPayoutInstruction,
+    ) -> Result<StellarPayoutResult, DomainError> {
+        self.sent
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .push(instruction.clone());
+        let mut script = self
+            .script
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if script.is_empty() {
+            return Ok(StellarPayoutResult::Pending { tx_hash: None });
+        }
+        script.remove(0).map_err(DomainError::Storage)
     }
 }

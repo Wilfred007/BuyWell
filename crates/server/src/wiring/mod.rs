@@ -213,15 +213,20 @@ use kudicall_app::routing::handle_dispatch_timeout::HandleDispatchTimeout;
 use kudicall_app::routing::mark_dispatch_attempt_reviewing::MarkDispatchAttemptReviewing;
 use kudicall_app::routing::preview_batch_candidates::PreviewBatchCandidates;
 use kudicall_app::routing::start_batch_dispatch::StartBatchDispatch;
+use kudicall_app::wallet::credit_stellar_deposit::CreditStellarDeposit;
 use kudicall_app::wallet::dispatch_outbox_payouts::DispatchOutboxPayouts;
+use kudicall_app::wallet::dispatch_stellar_payouts::DispatchStellarPayouts;
 use kudicall_app::wallet::fund_wallet::FundWallet;
 use kudicall_app::wallet::get_balance::GetBalance;
 use kudicall_app::wallet::handle_monnify_webhook::HandleMonnifyWebhook;
 use kudicall_app::wallet::handle_paystack_webhook::HandlePaystackWebhook;
 use kudicall_app::wallet::outbox_backoff::OutboxBackoff;
+use kudicall_app::wallet::poll_stellar_deposits::PollStellarDeposits;
 use kudicall_app::wallet::reconcile_monnify_disbursements::ReconcileMonnifyDisbursements;
 use kudicall_app::wallet::reconcile_paystack_transactions::ReconcilePaystackTransactions;
+use kudicall_app::wallet::reconcile_stellar_payments::ReconcileStellarPayments;
 use kudicall_app::wallet::start_funding::StartFunding;
+use kudicall_app::wallet::start_stellar_funding::{RandomMemoSource, StartStellarFunding};
 use kudicall_app::wallet::transfer_funds::TransferFunds;
 use kudicall_app::wallet::withdraw_funds::WithdrawFunds;
 use kudicall_app::wallet::withdrawal_fee::WithdrawalFee;
@@ -277,6 +282,7 @@ use kudicall_domain::wallet::port::{
     PaystackTransactionFetcher, ReconciliationIssueRepository, WalletRepository, WalletUnitOfWork,
     WebhookEventStore,
 };
+use kudicall_domain::wallet::service::stellar_deposit::StellarDepositPolicy;
 use kudicall_infra::bootstrap::seed_first_admin;
 use kudicall_infra::calls::InMemoryBulkDispatchSignalRegistry;
 use kudicall_infra::cloudflare::CloudflareMediaStorage;
@@ -296,6 +302,7 @@ use kudicall_infra::paystack::{
     PaystackBvnConfig, PaystackBvnVerifier, PaystackChargeClient, PaystackConfig,
     PaystackReconciliationClient, PaystackReconciliationConfig, PaystackWebhookGateway,
 };
+use kudicall_infra::postgres::advisory_lock::{keys as lock_keys, PgAdvisoryLock};
 use kudicall_infra::postgres::calls::{
     PgCallParticipantRepository, PgCallQueueRepository, PgCallRepository, PgCandidateRepository,
     PgOfflineContactCallRepository, PgRoutingSessionRepository, PgStoreCallSettingsProvider,
@@ -339,12 +346,19 @@ use kudicall_infra::postgres::wallet::{
     PgFundingIntentRepository, PgLedgerRepository, PgOutbox, PgReconciliationIssueRepository,
     PgWalletRepository, PgWalletUnitOfWork, PgWebhookEventStore,
 };
+use kudicall_infra::postgres::wallet::{
+    PgStellarFundingIntents, PgStellarObservedPaymentStore, PgStellarPayoutEnvelopeStore,
+    PgStellarWatcherCursorStore,
+};
 use kudicall_infra::push::{
     ApnsCredentials, ApnsVoipSender, FcmPushSender, FirebaseServiceAccount, PlatformPushSender,
 };
 use kudicall_infra::redis::calls::{RedisPstnDispatchGuard, RedisRoutingEventPublisher};
 use kudicall_infra::redis::presence::{RedisPresenceTracker, RedisPresenceWatchers};
 use kudicall_infra::redis::realtime::RedisRealtimeAdapter;
+use kudicall_infra::stellar::{
+    HorizonClient, HorizonConfig, HorizonPayoutSender, SecretKeySigner, StellarPayoutConfig,
+};
 use kudicall_infra::termii::{TermiiEmailOtpSender, TermiiOtpSender};
 use sqlx::PgPool;
 
@@ -2426,6 +2440,187 @@ pub struct WalletServices {
     /// `reconcile_paystack_transactions`, driven from the ledger's own
     /// withdrawal records rather than a provider list.
     pub reconcile_monnify_disbursements: Arc<ReconcileMonnifyDisbursements>,
+    /// The Stellar USDC rail. `None` unless `STELLAR_ENABLED=true`.
+    pub stellar: Option<StellarServices>,
+}
+
+/// The Stellar rail's use cases, the locks that keep their background passes to one
+/// replica at a time, and the timing they run on.
+///
+/// None of the three jobs is reachable from a route: `http::run` drives them on an
+/// interval, the same way it drives the outbox worker. The API endpoints that *start* a
+/// deposit or withdrawal arrive in a later step.
+pub struct StellarServices {
+    /// Opens a deposit: allocates the memo and returns where to send the USDC.
+    pub start_stellar_funding: Arc<StartStellarFunding>,
+    /// Reads the next page of payments to the platform account and handles each one.
+    pub poll_stellar_deposits: Arc<PollStellarDeposits>,
+    /// Sends queued payouts. `None` when the rail is deposit-only (no signing key).
+    pub dispatch_stellar_payouts: Option<Arc<DispatchStellarPayouts>>,
+    /// Diffs Horizon against the ledger.
+    pub reconcile_stellar_payments: Arc<ReconcileStellarPayments>,
+    /// Held by whichever replica is polling deposits.
+    pub deposit_lock: PgAdvisoryLock,
+    /// Held by whichever replica is sending payouts: every payout takes the next
+    /// sequence number on one account, so two senders would collide.
+    pub payout_lock: PgAdvisoryLock,
+    /// Held by whichever replica is reconciling.
+    pub reconciliation_lock: PgAdvisoryLock,
+    /// Intervals, windows and limits from configuration.
+    pub timing: StellarTiming,
+}
+
+/// How often the Stellar passes run, and how much each may do.
+#[derive(Debug, Clone, Copy)]
+pub struct StellarTiming {
+    /// Pause between deposit polls.
+    pub deposit_poll_interval: std::time::Duration,
+    /// Pause between payout passes.
+    pub payout_poll_interval: std::time::Duration,
+    /// Pause between reconciliation passes.
+    pub reconciliation_interval: std::time::Duration,
+    /// How far back each reconciliation looks.
+    pub reconciliation_window: chrono::Duration,
+    /// Most pages one deposit poll reads before yielding.
+    pub max_pages_per_poll: usize,
+    /// Most payouts one pass sends.
+    pub payout_batch_size: u32,
+}
+
+/// What `build_stellar` needs from the surrounding wallet wiring. The Stellar rail
+/// shares the Paystack and Monnify rails' unit of work, ledger and outbox: one ledger,
+/// however the money arrives.
+struct StellarDeps {
+    unit_of_work: Arc<dyn WalletUnitOfWork>,
+    ledger: Arc<dyn LedgerRepository>,
+    outbox: Arc<dyn Outbox>,
+    intents: Arc<dyn FundingIntentRepository>,
+    users: Arc<dyn UserRepository>,
+    fund_wallet: Arc<FundWallet>,
+    issues: Arc<dyn ReconciliationIssueRepository>,
+    realtime: Arc<dyn kudicall_domain::realtime::RealtimePublisher>,
+    clock: Arc<SystemClock>,
+    outbox_backoff: OutboxBackoff,
+}
+
+/// Build the Stellar rail from validated settings.
+///
+/// Every `expect` below restates something `Config::build` already refused to boot
+/// without: addresses checksum-verified, the signing key proven to control the platform
+/// account, the fee non-negative. They are unreachable on a `Config` this process was
+/// allowed to start with.
+fn build_stellar(
+    settings: &crate::config::StellarSettings,
+    pool: PgPool,
+    deps: StellarDeps,
+) -> StellarServices {
+    // A client with timeouts. `reqwest::Client::new()` has none, and a Horizon that
+    // accepts a connection and then says nothing would hold a worker — and the
+    // advisory lock and database connection it is holding — until the process died.
+    let http = reqwest::Client::builder()
+        .connect_timeout(std::time::Duration::from_secs(5))
+        .timeout(std::time::Duration::from_secs(20))
+        .build()
+        .expect("a client with only timeouts configured always builds");
+
+    let horizon = Arc::new(HorizonClient::new(
+        http,
+        HorizonConfig {
+            base_url: settings.horizon_url.clone(),
+        },
+        settings.platform_account.clone(),
+    ));
+
+    let policy = StellarDepositPolicy::new(
+        settings.platform_account.clone(),
+        settings.usdc_issuer.clone(),
+    );
+    let stellar_intents: Arc<dyn kudicall_domain::wallet::port::StellarFundingIntents> =
+        Arc::new(PgStellarFundingIntents::new(pool.clone()));
+    let observations: Arc<dyn kudicall_domain::wallet::port::StellarObservedPaymentStore> =
+        Arc::new(PgStellarObservedPaymentStore::new(pool.clone()));
+
+    let credit = Arc::new(CreditStellarDeposit::new(
+        policy.clone(),
+        stellar_intents.clone(),
+        deps.intents,
+        observations.clone(),
+        deps.fund_wallet,
+        deps.clock.clone(),
+    ));
+    let poll_stellar_deposits = Arc::new(PollStellarDeposits::new(
+        settings.platform_account.clone(),
+        horizon.clone(),
+        Arc::new(PgStellarWatcherCursorStore::new(pool.clone())),
+        credit,
+    ));
+    let start_stellar_funding = Arc::new(StartStellarFunding::new(
+        stellar_intents,
+        deps.users,
+        policy,
+        Arc::new(RandomMemoSource),
+        deps.clock.clone(),
+    ));
+    let reconcile_stellar_payments = Arc::new(ReconcileStellarPayments::new(
+        horizon.clone(),
+        observations,
+        deps.ledger.clone(),
+        deps.issues,
+        deps.clock.clone(),
+    ));
+
+    let dispatch_stellar_payouts = settings.payouts.as_ref().map(|payouts| {
+        let signer = SecretKeySigner::from_seed(&payouts.signing_key, &settings.platform_account)
+            .expect("Config::build proved the signing key controls the platform account");
+        let sender = HorizonPayoutSender::new(
+            horizon.clone(),
+            Arc::new(PgStellarPayoutEnvelopeStore::new(pool.clone())),
+            Arc::new(signer),
+            deps.clock.clone(),
+            StellarPayoutConfig {
+                platform_account: settings.platform_account.clone(),
+                usdc_issuer: settings.usdc_issuer.clone(),
+                network_passphrase: settings.network.passphrase().to_string(),
+                fee_stroops: settings.network_fee_stroops,
+                validity: chrono::Duration::seconds(i64::from(settings.tx_validity_secs)),
+            },
+        )
+        .expect("Config::build verified both addresses and the signer's account");
+
+        Arc::new(DispatchStellarPayouts::new(
+            deps.outbox.clone(),
+            Arc::new(sender),
+            deps.ledger.clone(),
+            deps.unit_of_work.clone(),
+            deps.outbox_backoff,
+            deps.clock.clone(),
+            deps.realtime.clone(),
+        ))
+    });
+
+    StellarServices {
+        start_stellar_funding,
+        poll_stellar_deposits,
+        dispatch_stellar_payouts,
+        reconcile_stellar_payments,
+        deposit_lock: PgAdvisoryLock::new(pool.clone(), lock_keys::STELLAR_DEPOSIT_WATCHER),
+        payout_lock: PgAdvisoryLock::new(pool.clone(), lock_keys::STELLAR_PAYOUT_DISPATCHER),
+        reconciliation_lock: PgAdvisoryLock::new(pool, lock_keys::STELLAR_RECONCILIATION),
+        timing: StellarTiming {
+            deposit_poll_interval: std::time::Duration::from_secs(
+                settings.deposit_poll_interval_secs,
+            ),
+            payout_poll_interval: std::time::Duration::from_secs(
+                settings.payout_poll_interval_secs,
+            ),
+            reconciliation_interval: std::time::Duration::from_secs(
+                settings.reconciliation_interval_secs,
+            ),
+            reconciliation_window: chrono::Duration::hours(settings.reconciliation_window_hours),
+            max_pages_per_poll: settings.max_pages_per_poll,
+            payout_batch_size: settings.payout_batch_size,
+        },
+    }
 }
 
 /// Build the wallet use cases with real adapters.
@@ -2475,6 +2670,7 @@ pub fn build_wallet(
 ) -> WalletServices {
     let clock = Arc::new(SystemClock);
     let pool_for_users = pool.clone();
+    let pool_for_stellar = pool.clone();
     let unit_of_work: Arc<dyn WalletUnitOfWork> = Arc::new(PgWalletUnitOfWork::new(pool.clone()));
     let wallets: Arc<dyn WalletRepository> = Arc::new(PgWalletRepository::new(pool.clone()));
     let intents: Arc<dyn FundingIntentRepository> =
@@ -2569,6 +2765,27 @@ pub fn build_wallet(
     let issues: Arc<dyn ReconciliationIssueRepository> = Arc::new(
         PgReconciliationIssueRepository::new(pool_for_reconciliation),
     );
+
+    // Built here, not in a function of its own at the call site, because it shares this
+    // wiring's unit of work, ledger and outbox: one ledger however the money arrives.
+    let stellar = config.stellar.as_ref().map(|settings| {
+        build_stellar(
+            settings,
+            pool_for_stellar,
+            StellarDeps {
+                unit_of_work: unit_of_work.clone(),
+                ledger: ledger.clone(),
+                outbox: outbox.clone(),
+                intents: intents.clone(),
+                users: users.clone(),
+                fund_wallet: fund_wallet.clone(),
+                issues: issues.clone(),
+                realtime: realtime.clone(),
+                clock: clock.clone(),
+                outbox_backoff,
+            },
+        )
+    });
     let paystack_fetcher: Arc<dyn PaystackTransactionFetcher> =
         Arc::new(PaystackReconciliationClient::new(
             reqwest::Client::new(),
@@ -2608,13 +2825,28 @@ pub fn build_wallet(
     ));
     let transfer_money = Arc::new(TransferMoney::new(conversations, transfer_funds.clone()));
 
+    // Sending USDC is switched on only when the rail has a signing key and a price.
+    let mut withdraw_funds = WithdrawFunds::new(
+        unit_of_work.clone(),
+        withdrawal_fee,
+        clock.clone(),
+        realtime.clone(),
+    );
+    if let Some(stellar) = config.stellar.as_ref() {
+        if let Some(payouts) = stellar.payouts.as_ref() {
+            withdraw_funds = withdraw_funds.with_stellar(
+                WithdrawalFee::flat(
+                    Money::new(payouts.withdrawal_fee_usd, Currency::Usd)
+                        .expect("Config::build validates the USD fee's scale"),
+                )
+                .expect("Config::build validates the USD fee is non-negative"),
+                stellar.platform_account.clone(),
+            );
+        }
+    }
+
     WalletServices {
-        withdraw_funds: Arc::new(WithdrawFunds::new(
-            unit_of_work.clone(),
-            withdrawal_fee,
-            clock.clone(),
-            realtime.clone(),
-        )),
+        withdraw_funds: Arc::new(withdraw_funds),
         transfer_funds,
         transfer_money,
         start_funding: Arc::new(StartFunding::new(
@@ -2636,6 +2868,7 @@ pub fn build_wallet(
         dispatch_chat_transfer_messages,
         reconcile_paystack_transactions,
         reconcile_monnify_disbursements,
+        stellar,
     }
 }
 
@@ -2758,3 +2991,6 @@ mod tests {
         let _builder = build_calls;
     }
 }
+
+#[cfg(test)]
+pub(crate) mod stellar_tests;

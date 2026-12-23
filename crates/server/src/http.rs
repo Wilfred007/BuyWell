@@ -937,6 +937,14 @@ pub fn configure_with_environment(cfg: &mut web::ServiceConfig, environment: Env
         web::post().to(kudicall_api::user::wallet::handlers::withdraw_handler),
     )
     .route(
+        "/v1/wallet/fund/stellar",
+        web::post().to(kudicall_api::user::wallet::handlers::fund_stellar_handler),
+    )
+    .route(
+        "/v1/wallet/withdraw/stellar",
+        web::post().to(kudicall_api::user::wallet::handlers::withdraw_stellar_handler),
+    )
+    .route(
         "/v1/kyc/bvn/verify",
         web::post().to(kudicall_api::user::kyc::handlers::verify_bvn_handler),
     )
@@ -1535,6 +1543,7 @@ pub async fn run(config: Config) -> std::io::Result<()> {
         dispatch_chat_transfer_messages,
         reconcile_paystack_transactions,
         reconcile_monnify_disbursements,
+        stellar,
     } = crate::wiring::build_wallet(&config, pool.clone(), realtime_publisher.clone());
 
     let crate::wiring::KycServices {
@@ -1853,6 +1862,21 @@ pub async fn run(config: Config) -> std::io::Result<()> {
         }
     });
 
+    // The Stellar USDC rail's background work, if it is switched on. Off by default:
+    // with `STELLAR_ENABLED` unset there is no `stellar` here and nothing below runs.
+    //
+    // What the HTTP layer needs is taken before the workers consume the rest: the use
+    // case that opens a deposit, and whether withdrawals may be sent at all. Each is
+    // registered below only when present, so a deployment without the rail answers
+    // these routes with a clean 404 rather than a framework error about missing data.
+    let stellar_funding = stellar.as_ref().map(|s| s.start_stellar_funding.clone());
+    let stellar_withdrawals_enabled = stellar
+        .as_ref()
+        .is_some_and(|s| s.dispatch_stellar_payouts.is_some());
+    if let Some(stellar) = stellar {
+        crate::stellar_workers::spawn(stellar);
+    }
+
     let crate::wiring::CatalogServices {
         list_keywords,
         favourite_keyword,
@@ -2089,6 +2113,19 @@ pub async fn run(config: Config) -> std::io::Result<()> {
             .app_data(web::Data::new(withdraw_funds.clone()))
             .app_data(web::Data::new(transfer_funds.clone()))
             .app_data(web::Data::new(start_funding.clone()))
+            .configure({
+                let stellar_funding = stellar_funding.clone();
+                move |cfg: &mut web::ServiceConfig| {
+                    if let Some(funding) = stellar_funding {
+                        cfg.app_data(web::Data::new(funding));
+                    }
+                    if stellar_withdrawals_enabled {
+                        cfg.app_data(web::Data::new(
+                            kudicall_api::user::wallet::handlers::StellarWithdrawalsEnabled,
+                        ));
+                    }
+                }
+            })
             .app_data(web::Data::new(get_balance.clone()))
             .app_data(web::Data::new(verify_bvn.clone()))
             .app_data(web::Data::new(check_kyc_status.clone()))
@@ -3262,6 +3299,7 @@ mod tests {
         ));
 
         crate::wiring::WalletServices {
+            stellar: None,
             withdraw_funds: Arc::new(kudicall_app::wallet::withdraw_funds::WithdrawFunds::new(
                 unit_of_work.clone(),
                 kudicall_app::wallet::withdrawal_fee::WithdrawalFee::flat(naira("10.00"))
@@ -9196,3 +9234,7 @@ mod quote_tests;
 #[cfg(test)]
 #[path = "http_vendor_cart_tests.rs"]
 mod vendor_cart_tests;
+
+#[cfg(test)]
+#[path = "http_stellar_tests.rs"]
+mod stellar_tests;

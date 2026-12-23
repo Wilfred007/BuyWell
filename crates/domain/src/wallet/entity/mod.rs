@@ -12,6 +12,7 @@ pub mod ledger_entry;
 pub mod ledger_transaction;
 pub mod payment_request;
 pub mod reconciliation_issue;
+pub mod stellar_observed_payment;
 pub mod wallet;
 
 pub use balance_snapshot::BalanceSnapshot;
@@ -21,4 +22,5 @@ pub use ledger_entry::LedgerEntry;
 pub use ledger_transaction::{LedgerTransaction, LedgerTransactionDraft, StoredLedgerTransaction};
 pub use payment_request::{PaymentRequest, PaymentRequestStatus};
 pub use reconciliation_issue::ReconciliationIssue;
+pub use stellar_observed_payment::{StellarObservedPayment, STELLAR_SCALE};
 pub use wallet::Wallet;

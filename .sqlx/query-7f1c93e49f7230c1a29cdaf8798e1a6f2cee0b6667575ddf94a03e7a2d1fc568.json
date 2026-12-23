@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO stellar_observed_payments\n                (id, tx_hash, op_index, paging_token, source_account, destination_account,\n                 asset_code, asset_issuer, amount, memo_type, memo, ledger_closed_at,\n                 status, reason, funding_reference, ledger_transaction_id)\n            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)\n            ON CONFLICT (tx_hash, op_index) DO NOTHING\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int4",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Numeric",
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Text",
+        "Text",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7f1c93e49f7230c1a29cdaf8798e1a6f2cee0b6667575ddf94a03e7a2d1fc568"
+}

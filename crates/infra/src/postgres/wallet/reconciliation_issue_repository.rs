@@ -66,6 +66,7 @@ impl ReconciliationIssueRepository for PgReconciliationIssueRepository {
         let provider = match issue.provider() {
             PaymentProvider::Paystack => "paystack",
             PaymentProvider::Monnify => "monnify",
+            PaymentProvider::Stellar => "stellar",
         };
         // Bound as text and cast in SQL, the same way `outbox`'s `payload`
         // column is written — avoids taking on sqlx's `json` feature for one

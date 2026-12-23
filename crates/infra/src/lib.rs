@@ -17,5 +17,6 @@ pub mod postgres;
 pub mod push;
 pub mod redis;
 pub mod search;
+pub mod stellar;
 pub mod termii;
 pub mod worker;

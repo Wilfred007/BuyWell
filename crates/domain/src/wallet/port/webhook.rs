@@ -13,6 +13,10 @@ pub enum PaymentProvider {
     Paystack,
     /// Disbursements to bank accounts.
     Monnify,
+    /// USDC deposits and payouts on the Stellar network. There is no signed
+    /// webhook: the "event" is a payment read from Horizon, and its reference
+    /// is `tx_hash:op_index`.
+    Stellar,
 }
 
 impl PaymentProvider {
@@ -21,6 +25,7 @@ impl PaymentProvider {
         match self {
             PaymentProvider::Paystack => "paystack",
             PaymentProvider::Monnify => "monnify",
+            PaymentProvider::Stellar => "stellar",
         }
     }
 }

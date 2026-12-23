@@ -39,6 +39,13 @@ aws-sdk-s3 = { workspace = true }
 livekit-api = { workspace = true }
 livekit-protocol = { workspace = true }
 thiserror = { workspace = true }
+# Checksum verification of Stellar account ids read from Horizon.
+stellar-strkey = { workspace = true }
+# Building, hashing and signing Stellar payment transactions.
+stellar-xdr = { workspace = true }
+ed25519-dalek = { workspace = true }
+# Hex-encoding a transaction hash. Already in the tree via `stellar-xdr`: no new crate.
+hex = "0.4"
 serde = { workspace = true }
 serde_json = { workspace = true }
 tracing = { workspace = true }

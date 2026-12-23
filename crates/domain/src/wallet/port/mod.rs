@@ -23,6 +23,7 @@ pub mod outbox;
 pub mod payout_provider;
 pub mod paystack_transaction_fetcher;
 pub mod reconciliation_issue_repository;
+pub mod stellar;
 pub mod unit_of_work;
 pub mod wallet_repository;
 pub mod webhook;
@@ -38,6 +39,12 @@ pub use outbox::{ClaimedOutboxMessage, Outbox, OutboxMessage, OutboxMessageKind}
 pub use payout_provider::{PayoutAcknowledgement, PayoutProvider, PayoutStatus};
 pub use paystack_transaction_fetcher::{FetchedTransaction, PaystackTransactionFetcher};
 pub use reconciliation_issue_repository::ReconciliationIssueRepository;
+pub use stellar::{
+    EnvelopeClaim, MemoClaim, ObservationClaim, ObservationStatus, PayoutEnvelopeStatus,
+    RecordedObservation, StellarFundingIntents, StellarObservedPaymentStore, StellarPaymentFeed,
+    StellarPaymentFetcher, StellarPaymentPage, StellarPayoutEnvelopeStore, StellarPayoutRejection,
+    StellarPayoutResult, StellarPayoutSender, StellarWatcherCursorStore, StoredPayoutEnvelope,
+};
 pub use unit_of_work::{WalletTx, WalletUnitOfWork};
 pub use wallet_repository::WalletRepository;
 pub use webhook::{

@@ -172,6 +172,9 @@ impl FundWallet {
             command.amount,
             InitiatedVia::Webhook,
         )?
+        // Names the rail, so one provider's reconciliation job does not mistake
+        // another's credits for its own missing ones.
+        .description(funding::description_for(&command.provider))
         .idempotency_key(key)
         .post(LedgerTransactionId::generate(), now)?;
 

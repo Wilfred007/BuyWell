@@ -2,18 +2,27 @@
 
 use std::sync::Arc;
 
-use kudicall_common::{Clock, IdempotencyKey, LedgerTransactionId, Money, OutboxMessageId, UserId};
+use kudicall_common::{
+    Clock, Currency, IdempotencyKey, LedgerTransactionId, Money, OutboxMessageId, UserId,
+};
 use kudicall_domain::error::DomainError;
 use kudicall_domain::realtime::{RealtimeEvent, RealtimePublisher};
 use kudicall_domain::wallet::port::{
     IdempotencyOutcome, OutboxMessage, OutboxMessageKind, RequestFingerprint, WalletUnitOfWork,
 };
-use kudicall_domain::wallet::service::withdrawal::{PayoutDestination, PayoutInstruction};
+use kudicall_domain::wallet::service::withdrawal::{
+    PayoutDestination, PayoutInstruction, PayoutRail, PayoutTarget, StellarPayoutInstruction,
+};
 use kudicall_domain::wallet::value_object::LedgerAccountKind;
+use kudicall_domain::wallet::value_object::{
+    StellarAddress, StellarMemo, StellarPayoutDestination,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::error::UseCaseError;
-use crate::wallet::shared::{decode_receipt, encode_receipt, load_account, snapshot_for};
+use crate::wallet::shared::{
+    decode_receipt, encode_receipt, load_account, snapshot_for, WithdrawalContext,
+};
 use crate::wallet::withdrawal_fee::WithdrawalFee;
 
 /// The endpoint a withdrawal key is scoped to.
@@ -39,6 +48,44 @@ pub struct WithdrawFundsCommand {
     /// A fingerprint of the request, so a key reused for a different withdrawal
     /// is refused rather than answered with the first one's result.
     pub fingerprint: RequestFingerprint,
+}
+
+/// A request to withdraw USDC to a Stellar account.
+///
+/// As with [`WithdrawFundsCommand`], **the fee is not here** — it comes from
+/// configuration, so a client cannot propose its own.
+pub struct WithdrawToStellarCommand {
+    /// The user withdrawing.
+    pub user: UserId,
+    /// What the user asked to receive, in USD. The wallet is debited this **plus**
+    /// the fee.
+    pub amount: Money,
+    /// The Stellar account, and the memo if it needs one.
+    pub destination: StellarPayoutDestination,
+    /// The client's key for this attempt.
+    pub idempotency_key: IdempotencyKey,
+    /// A fingerprint of the request, so a reused key with different parameters is
+    /// refused rather than answered with the first one's result.
+    pub fingerprint: RequestFingerprint,
+}
+
+/// The endpoint a Stellar withdrawal key is scoped to. Its own, so a key a client
+/// used for a bank withdrawal can never collide with one used here.
+const STELLAR_ENDPOINT: &str = "POST /v1/wallet/withdraw/stellar";
+
+/// What both rails reduce to once the rail-specific command is unpacked.
+struct WithdrawalRequest {
+    user: UserId,
+    amount: Money,
+    target: PayoutTarget,
+    idempotency_key: IdempotencyKey,
+    fingerprint: RequestFingerprint,
+}
+
+fn encode_payload<T: Serialize>(payload: &T) -> Result<String, DomainError> {
+    serde_json::to_string(payload).map_err(|error| {
+        DomainError::Storage(format!("could not encode a payout instruction: {error}"))
+    })
 }
 
 /// What a withdrawal produced.
@@ -91,6 +138,23 @@ pub struct PayoutPayload {
 }
 
 impl PayoutPayload {
+    /// The rail-neutral view the settle logic works from.
+    ///
+    /// # Errors
+    ///
+    /// [`DomainError::InvalidPayoutDestination`] if the stored bank details no
+    /// longer parse.
+    pub(crate) fn context(&self) -> Result<WithdrawalContext, DomainError> {
+        Ok(WithdrawalContext {
+            amount: self.amount,
+            idempotency_key: self.idempotency_key,
+            target: PayoutTarget::Bank(PayoutDestination::new(
+                &self.bank_code,
+                &self.account_number,
+            )?),
+        })
+    }
+
     /// Build the payload from the instruction the typestate produced.
     fn from_instruction(instruction: &PayoutInstruction) -> Self {
         Self {
@@ -103,12 +167,98 @@ impl PayoutPayload {
     }
 }
 
+/// A queued Stellar payout, as the outbox stores it.
+///
+/// Its own type and its own outbox kind rather than extra fields on
+/// [`PayoutPayload`]: the bank worker decodes every `Payout` message as a bank
+/// instruction, and a Stellar one must never reach it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StellarPayoutPayload {
+    /// The key every send attempt must carry, so a retry is the same payment.
+    pub idempotency_key: IdempotencyKey,
+    /// **What the user receives** in USD (= USDC). The fee is ours and is never sent.
+    pub amount: Money,
+    /// The `G…` account to pay.
+    pub address: String,
+    /// The memo's type: `none`, `id` or `text`.
+    pub memo_type: String,
+    /// The memo's value, absent for `none`.
+    pub memo: Option<String>,
+    /// The pending ledger transaction this payout settles.
+    pub debit_transaction_id: LedgerTransactionId,
+}
+
+impl StellarPayoutPayload {
+    fn from_instruction(instruction: &StellarPayoutInstruction) -> Self {
+        let destination = instruction.destination();
+        Self {
+            idempotency_key: instruction.idempotency_key(),
+            amount: instruction.amount(),
+            address: destination.address().as_str().to_string(),
+            memo_type: destination.memo().memo_type().to_string(),
+            memo: destination.memo().value(),
+            debit_transaction_id: instruction.debit_transaction_id(),
+        }
+    }
+
+    /// The destination this payload names.
+    ///
+    /// # Errors
+    ///
+    /// A [`DomainError`] if the stored address or memo no longer parse.
+    pub fn destination(&self) -> Result<StellarPayoutDestination, DomainError> {
+        StellarPayoutDestination::new(
+            StellarAddress::parse(&self.address)?,
+            StellarMemo::from_horizon(&self.memo_type, self.memo.as_deref())?,
+        )
+    }
+
+    /// The instruction the sender is handed.
+    ///
+    /// # Errors
+    ///
+    /// A [`DomainError`] if the destination no longer parses, or the amount is not
+    /// in USD.
+    pub fn instruction(&self) -> Result<StellarPayoutInstruction, DomainError> {
+        StellarPayoutInstruction::from_stored(
+            self.idempotency_key,
+            self.amount,
+            self.destination()?,
+            self.debit_transaction_id,
+        )
+    }
+
+    /// The rail-neutral view the settle logic works from.
+    ///
+    /// # Errors
+    ///
+    /// A [`DomainError`] if the destination no longer parses.
+    pub(crate) fn context(&self) -> Result<WithdrawalContext, DomainError> {
+        Ok(WithdrawalContext {
+            amount: self.amount,
+            idempotency_key: self.idempotency_key,
+            target: PayoutTarget::Stellar(self.destination()?),
+        })
+    }
+}
+
 /// Withdraw funds from a wallet to an external bank account.
 pub struct WithdrawFunds {
     unit_of_work: Arc<dyn WalletUnitOfWork>,
-    fee: WithdrawalFee,
+    /// One flat fee per currency. The bank rail's is the first; Stellar's is added by
+    /// [`with_stellar`](Self::with_stellar).
+    fees: Vec<WithdrawalFee>,
+    /// Present only when the Stellar rail is switched on.
+    stellar: Option<StellarWithdrawals>,
     clock: Arc<dyn Clock>,
     realtime: Arc<dyn RealtimePublisher>,
+}
+
+/// Configuration that exists only when Stellar withdrawals do.
+struct StellarWithdrawals {
+    /// Our own deposit account. A withdrawal to it would send the platform's money
+    /// to itself and credit nobody.
+    platform_account: StellarAddress,
 }
 
 impl WithdrawFunds {
@@ -121,10 +271,39 @@ impl WithdrawFunds {
     ) -> Self {
         Self {
             unit_of_work,
-            fee,
+            fees: vec![fee],
+            stellar: None,
             clock,
             realtime,
         }
+    }
+
+    /// Switch on withdrawals to Stellar accounts.
+    ///
+    /// Takes the USD fee here, with no default, for the reason ADR 0006 gives for
+    /// the naira one: a missing price must fail at boot, never quietly withdraw for
+    /// free. Without this call [`execute_stellar`](Self::execute_stellar) refuses
+    /// every request.
+    pub fn with_stellar(
+        mut self,
+        usd_fee: WithdrawalFee,
+        platform_account: StellarAddress,
+    ) -> Self {
+        self.fees.push(usd_fee);
+        self.stellar = Some(StellarWithdrawals { platform_account });
+        self
+    }
+
+    /// The fee for `amount`, from whichever configured policy covers its currency.
+    fn fee_for(&self, amount: Money) -> Result<Money, DomainError> {
+        let mut last_error = None;
+        for policy in &self.fees {
+            match policy.for_withdrawal(amount) {
+                Ok(fee) => return Ok(fee),
+                Err(error) => last_error = Some(error),
+            }
+        }
+        Err(last_error.unwrap_or(DomainError::NonPositiveEntryAmount))
     }
 
     /// Reserve the money and queue the payout.
@@ -177,22 +356,93 @@ impl WithdrawFunds {
         &self,
         command: WithdrawFundsCommand,
     ) -> Result<WithdrawalOutcome, UseCaseError> {
-        let currency = command.amount.currency();
+        self.run(
+            PayoutRail::Bank,
+            ENDPOINT,
+            WithdrawalRequest {
+                user: command.user,
+                amount: command.amount,
+                target: command.destination.into(),
+                idempotency_key: command.idempotency_key,
+                fingerprint: command.fingerprint,
+            },
+        )
+        .await
+    }
+
+    /// Reserve the money and queue a USDC payout to a Stellar account.
+    ///
+    /// The same recipe as [`execute`](Self::execute) — one transaction, a pending
+    /// debit, an outbox message, no network call inside it — on its own idempotency
+    /// scope and its own outbox kind. The payout itself is sent later by the
+    /// Stellar worker.
+    ///
+    /// # Errors
+    ///
+    /// Everything [`execute`](Self::execute) returns, and additionally:
+    ///
+    /// - [`DomainError::Storage`] if the Stellar rail was never switched on.
+    /// - [`DomainError::CurrencyMismatch`] unless the amount is in USD.
+    /// - [`DomainError::InvalidPayoutDestination`] if the destination is the
+    ///   platform's own deposit account.
+    pub async fn execute_stellar(
+        &self,
+        command: WithdrawToStellarCommand,
+    ) -> Result<WithdrawalOutcome, UseCaseError> {
+        let stellar = self.stellar.as_ref().ok_or_else(|| {
+            DomainError::Storage("stellar withdrawals are not configured".to_string())
+        })?;
+        if command.destination.address() == &stellar.platform_account {
+            return Err(DomainError::InvalidPayoutDestination.into());
+        }
+        // Refused before a transaction opens, like the fee lookup in `run`. The
+        // typestate refuses it again at `debit_via`, as a backstop that does not
+        // depend on this check being reached.
+        if command.amount.currency() != Currency::Usd {
+            return Err(DomainError::CurrencyMismatch {
+                left: Currency::Usd,
+                right: command.amount.currency(),
+            }
+            .into());
+        }
+
+        self.run(
+            PayoutRail::Stellar,
+            STELLAR_ENDPOINT,
+            WithdrawalRequest {
+                user: command.user,
+                amount: command.amount,
+                target: command.destination.into(),
+                idempotency_key: command.idempotency_key,
+                fingerprint: command.fingerprint,
+            },
+        )
+        .await
+    }
+
+    /// The movement both rails share.
+    async fn run(
+        &self,
+        rail: PayoutRail,
+        endpoint: &str,
+        request: WithdrawalRequest,
+    ) -> Result<WithdrawalOutcome, UseCaseError> {
+        let currency = request.amount.currency();
         let now = self.clock.now();
 
         // Priced before the transaction opens: a currency the fee is not
         // configured for is a refusal, and there is no reason to hold a
         // connection to discover it.
-        let fee = self.fee.for_withdrawal(command.amount)?;
+        let fee = self.fee_for(request.amount)?;
 
         let mut tx = self.unit_of_work.begin().await?;
 
         match tx
             .claim_idempotency(
-                command.user,
-                command.idempotency_key,
-                ENDPOINT,
-                &command.fingerprint,
+                request.user,
+                request.idempotency_key,
+                endpoint,
+                &request.fingerprint,
             )
             .await?
         {
@@ -211,10 +461,10 @@ impl WithdrawFunds {
         }
 
         let wallet =
-            tx.find_wallet(command.user, currency)
+            tx.find_wallet(request.user, currency)
                 .await?
                 .ok_or(UseCaseError::WalletNotFound {
-                    user_id: command.user,
+                    user_id: request.user,
                     currency,
                 })?;
 
@@ -236,10 +486,10 @@ impl WithdrawFunds {
         let available = wallet.available_balance(posted, pending_debits)?;
 
         let withdrawal = kudicall_domain::wallet::service::withdrawal::Withdrawal::request(
-            command.user,
-            command.amount,
+            request.user,
+            request.amount,
             fee,
-            command.idempotency_key,
+            request.idempotency_key,
         )?;
         let total_debited = withdrawal.total_debit()?;
 
@@ -255,7 +505,8 @@ impl WithdrawFunds {
             .into());
         }
 
-        let (debited, transaction) = withdrawal.debit(
+        let (debited, transaction) = withdrawal.debit_via(
+            rail,
             &wallet_account,
             &settlement,
             &revenue,
@@ -268,14 +519,25 @@ impl WithdrawFunds {
         // to apply them to.
         tx.append(&transaction).await?;
 
-        let (_dispatched, instruction) = debited.enqueue(command.destination);
-        let payload = serde_json::to_string(&PayoutPayload::from_instruction(&instruction))
-            .map_err(|error| {
-                DomainError::Storage(format!("could not encode a payout instruction: {error}"))
-            })?;
+        let (kind, payload) = match request.target {
+            PayoutTarget::Bank(destination) => {
+                let (_dispatched, instruction) = debited.enqueue(destination);
+                (
+                    OutboxMessageKind::Payout,
+                    encode_payload(&PayoutPayload::from_instruction(&instruction))?,
+                )
+            }
+            PayoutTarget::Stellar(destination) => {
+                let (_dispatched, instruction) = debited.enqueue_stellar(destination)?;
+                (
+                    OutboxMessageKind::StellarPayout,
+                    encode_payload(&StellarPayoutPayload::from_instruction(&instruction))?,
+                )
+            }
+        };
         tx.enqueue_outbox(&OutboxMessage::new(
             OutboxMessageId::generate(),
-            OutboxMessageKind::Payout,
+            kind,
             payload,
             now,
         ))
@@ -283,15 +545,15 @@ impl WithdrawFunds {
 
         let receipt = WithdrawalReceipt {
             transaction_id: transaction.id(),
-            amount: command.amount,
+            amount: request.amount,
             fee,
             total_debited,
             available_balance: remaining,
         };
 
         tx.complete_idempotency(
-            command.user,
-            command.idempotency_key,
+            request.user,
+            request.idempotency_key,
             encode_receipt(&receipt)?,
         )
         .await?;
@@ -303,7 +565,7 @@ impl WithdrawFunds {
         if let Err(e) = self
             .realtime
             .publish(
-                command.user,
+                request.user,
                 RealtimeEvent::BalanceUpdated {
                     new_balance: receipt.available_balance,
                     transaction_kind: "withdrawal".to_string(),
@@ -318,7 +580,7 @@ impl WithdrawFunds {
         if let Err(e) = self
             .realtime
             .publish(
-                command.user,
+                request.user,
                 RealtimeEvent::TransactionNotification {
                     transaction_kind: "withdrawal".to_string(),
                     amount: receipt.amount,

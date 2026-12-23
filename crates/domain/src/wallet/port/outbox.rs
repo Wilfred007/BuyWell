@@ -12,15 +12,29 @@ use crate::error::DomainError;
 pub enum OutboxMessageKind {
     /// A payout instruction for the [`PayoutProvider`](crate::wallet::port::PayoutProvider).
     Payout,
+    /// A USDC payout on Stellar. A kind of its own, not a variant of `Payout`: the
+    /// bank-payout worker decodes every `Payout` message as a bank instruction and
+    /// would abandon a Stellar one as malformed.
+    StellarPayout,
     /// A committed wallet transfer that must appear in a chat timeline.
     ChatTransferMessage,
 }
 
 impl OutboxMessageKind {
+    /// Every kind. Tests insert each one into the real `outbox` table, so a kind added
+    /// here and not allowed by that table's CHECK constraint fails a test, not the first
+    /// production write of it.
+    pub const ALL: [OutboxMessageKind; 3] = [
+        OutboxMessageKind::Payout,
+        OutboxMessageKind::StellarPayout,
+        OutboxMessageKind::ChatTransferMessage,
+    ];
+
     /// The lowercase wire form stored in the `kind` column.
     pub const fn as_str(self) -> &'static str {
         match self {
             OutboxMessageKind::Payout => "payout",
+            OutboxMessageKind::StellarPayout => "stellar_payout",
             OutboxMessageKind::ChatTransferMessage => "chat_transfer_message",
         }
     }
@@ -31,6 +45,7 @@ impl OutboxMessageKind {
     pub fn parse(raw: &str) -> Option<Self> {
         match raw {
             "payout" => Some(Self::Payout),
+            "stellar_payout" => Some(Self::StellarPayout),
             "chat_transfer_message" => Some(Self::ChatTransferMessage),
             _ => None,
         }
@@ -316,5 +331,29 @@ mod tests {
         assert_eq!(claimed.kind(), OutboxMessageKind::Payout);
         assert_eq!(claimed.payload(), "{\"amount\":\"1\"}");
         assert_eq!(claimed.attempts(), 2);
+    }
+
+    #[test]
+    fn all_lists_every_kind_and_each_round_trips_through_its_label() {
+        // The `match` has no wildcard, so adding a variant fails to compile here until it
+        // is handled — and handling it means deciding whether it belongs in `ALL`.
+        fn is_listed(kind: OutboxMessageKind) -> bool {
+            match kind {
+                OutboxMessageKind::Payout
+                | OutboxMessageKind::StellarPayout
+                | OutboxMessageKind::ChatTransferMessage => OutboxMessageKind::ALL.contains(&kind),
+            }
+        }
+        for kind in OutboxMessageKind::ALL {
+            assert!(is_listed(kind));
+            assert_eq!(OutboxMessageKind::parse(kind.as_str()), Some(kind));
+        }
+        let labels: std::collections::HashSet<_> =
+            OutboxMessageKind::ALL.iter().map(|k| k.as_str()).collect();
+        assert_eq!(
+            labels.len(),
+            OutboxMessageKind::ALL.len(),
+            "labels must be unique"
+        );
     }
 }
