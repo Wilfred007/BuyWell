@@ -4,6 +4,7 @@
 pub mod escrow;
 pub mod funding;
 pub mod reconciliation;
+pub mod stellar_deposit;
 pub mod transfer;
 pub mod withdrawal;
 

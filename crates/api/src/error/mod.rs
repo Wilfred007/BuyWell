@@ -831,6 +831,19 @@ impl From<kudicall_app::error::UseCaseError> for ApiError {
                 tracing::error!("a funding reference we generated was empty");
                 ApiError::internal()
             }
+            // Only ever produced while reading a payment off Horizon, or a
+            // stored Stellar value back out of the database — never from client
+            // input — so a 500 that pages, not a 4xx the caller could fix.
+            U::Domain(
+                D::InvalidStellarAddress
+                | D::InvalidStellarTxHash
+                | D::InvalidStellarMemo
+                | D::InvalidStellarAsset
+                | D::InvalidStellarPayment,
+            ) => {
+                tracing::error!("a stellar value read from the network or storage was malformed");
+                ApiError::internal()
+            }
             // Same reasoning as UnknownFundingReference above, for the payout
             // side: the provider is real, but a reference we never dispatched
             // is ours to investigate.

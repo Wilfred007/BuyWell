@@ -10,6 +10,7 @@ use kudicall_common::{
 use kudicall_domain::error::DomainError;
 use kudicall_domain::wallet::entity::{
     LedgerAccount, LedgerTransaction, LedgerTransactionDraft, ReconciliationIssue,
+    StoredLedgerTransaction,
 };
 use kudicall_domain::wallet::port::{
     FetchedTransaction, PaystackTransactionFetcher, ReconciliationIssueRepository,
@@ -218,6 +219,45 @@ async fn a_posted_ledger_transaction_the_fetch_never_mentions_is_missing_from_pr
         outcome.critical, 1,
         "posted-but-unseen is MissingFromProvider, critical"
     );
+}
+
+#[tokio::test]
+async fn another_rails_posted_credit_is_not_reported_as_missing_from_paystack() {
+    // Regression: both rails write `Funding`-kind transactions and a ledger row
+    // does not record its provider, so this job's reverse sweep used to flag every
+    // Stellar deposit as a critical "recorded, never moved" mismatch. The rail now
+    // names itself in the description, and this job leaves other rails' alone.
+    let unmarked = funding_transaction("T_PAYSTACK", rust_decimal::dec!(1000), true, now());
+    let stellar = LedgerTransaction::from_stored(StoredLedgerTransaction {
+        id: LedgerTransactionId::generate(),
+        kind: unmarked.kind(),
+        status: unmarked.status(),
+        entries: unmarked.entries().to_vec(),
+        idempotency_key: Some(IdempotencyKey::derive("stellar", "hash:0")),
+        initiated_by: None,
+        initiated_via: unmarked.initiated_via(),
+        reverses: None,
+        description: "wallet funding via stellar".to_string(),
+        created_at: now(),
+        posted_at: Some(now()),
+    })
+    .expect("a well-formed stored transaction");
+
+    let mut store = Store::default();
+    store.transactions.push(stellar);
+
+    let issues = Arc::new(FakeIssueRepository::default());
+    let uc = use_case(
+        FakeFetcher {
+            transactions: vec![],
+        },
+        Arc::new(Mutex::new(store)),
+        issues.clone(),
+    );
+
+    let outcome = uc.execute(Duration::hours(1)).await.unwrap();
+    assert!(outcome.is_healthy(), "{outcome:?}");
+    assert!(issues.recorded.lock().unwrap().is_empty());
 }
 
 #[tokio::test]

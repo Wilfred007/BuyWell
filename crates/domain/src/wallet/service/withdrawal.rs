@@ -30,12 +30,13 @@
 //! get unwrapped.
 
 use chrono::{DateTime, Utc};
-use kudicall_common::{IdempotencyKey, LedgerTransactionId, Money, UserId};
+use kudicall_common::{Currency, IdempotencyKey, LedgerTransactionId, Money, UserId};
 
 use crate::error::DomainError;
 use crate::wallet::entity::{
     LedgerAccount, LedgerEntry, LedgerTransaction, LedgerTransactionDraft,
 };
+use crate::wallet::value_object::StellarPayoutDestination;
 use crate::wallet::value_object::{InitiatedVia, LedgerAccountKind, LedgerTransactionKind};
 
 /// Where a payout is going: a Nigerian bank account.
@@ -76,6 +77,56 @@ impl PayoutDestination {
     /// The ten-digit NUBAN account number.
     pub fn account_number(&self) -> &str {
         &self.account_number
+    }
+}
+
+/// Where a payout goes, whichever rail carries it.
+///
+/// The typestate only ever *holds* a destination — nothing downstream reads a
+/// bank code out of a [`Dispatched`] withdrawal — so widening it from a bank
+/// account to "a bank account or a Stellar account" changes no existing logic. What
+/// each rail's worker needs is carried in its own instruction type, built at
+/// `enqueue`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PayoutTarget {
+    /// A Nigerian bank account, paid by the bank provider.
+    Bank(PayoutDestination),
+    /// A Stellar account, paid in USDC on-chain.
+    Stellar(StellarPayoutDestination),
+}
+
+impl From<PayoutDestination> for PayoutTarget {
+    fn from(destination: PayoutDestination) -> Self {
+        PayoutTarget::Bank(destination)
+    }
+}
+
+impl From<StellarPayoutDestination> for PayoutTarget {
+    fn from(destination: StellarPayoutDestination) -> Self {
+        PayoutTarget::Stellar(destination)
+    }
+}
+
+/// Which rail a withdrawal is on. Chosen when the wallet is debited, because it
+/// decides the journal description and, for Stellar, the currency.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PayoutRail {
+    /// A Nigerian bank account.
+    Bank,
+    /// A Stellar account, in USDC.
+    Stellar,
+}
+
+impl PayoutRail {
+    /// The journal description of a withdrawal on this rail.
+    ///
+    /// Distinct per rail so a reconciliation job can tell one rail's withdrawals
+    /// from another's, the same way funding descriptions name their provider.
+    pub const fn description(self) -> &'static str {
+        match self {
+            PayoutRail::Bank => "withdrawal to bank account",
+            PayoutRail::Stellar => "withdrawal to stellar account",
+        }
     }
 }
 
@@ -146,6 +197,73 @@ impl PayoutInstruction {
     }
 }
 
+/// What the Stellar sender must be told to move the money.
+///
+/// The Stellar counterpart of [`PayoutInstruction`], and like it carries our
+/// idempotency key so that every attempt — including one after a timeout — refers
+/// to the **same** payment.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StellarPayoutInstruction {
+    idempotency_key: IdempotencyKey,
+    amount: Money,
+    destination: StellarPayoutDestination,
+    debit_transaction_id: LedgerTransactionId,
+}
+
+impl StellarPayoutInstruction {
+    /// Rebuild an instruction from a stored payout payload, in the outbox worker.
+    ///
+    /// # Errors
+    ///
+    /// [`DomainError::CurrencyMismatch`] unless `amount` is in USD. USDC is a dollar
+    /// asset; a stored naira amount would send the wrong number of dollars.
+    pub fn from_stored(
+        idempotency_key: IdempotencyKey,
+        amount: Money,
+        destination: StellarPayoutDestination,
+        debit_transaction_id: LedgerTransactionId,
+    ) -> Result<Self, DomainError> {
+        require_usd(amount)?;
+        Ok(Self {
+            idempotency_key,
+            amount,
+            destination,
+            debit_transaction_id,
+        })
+    }
+
+    /// The key every attempt must carry.
+    pub fn idempotency_key(&self) -> IdempotencyKey {
+        self.idempotency_key
+    }
+
+    /// What the recipient receives, in USD (= USDC) — net of our fee.
+    pub fn amount(&self) -> Money {
+        self.amount
+    }
+
+    /// Where it goes.
+    pub fn destination(&self) -> &StellarPayoutDestination {
+        &self.destination
+    }
+
+    /// The ledger transaction that debited the wallet.
+    pub fn debit_transaction_id(&self) -> LedgerTransactionId {
+        self.debit_transaction_id
+    }
+}
+
+fn require_usd(amount: Money) -> Result<(), DomainError> {
+    if amount.currency() == Currency::Usd {
+        Ok(())
+    } else {
+        Err(DomainError::CurrencyMismatch {
+            left: Currency::Usd,
+            right: amount.currency(),
+        })
+    }
+}
+
 /// How a failed payout was made good.
 ///
 /// Which one applies depends on whether the debit had posted, and the difference
@@ -185,7 +303,7 @@ pub struct Debited {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Dispatched {
     debit_transaction_id: LedgerTransactionId,
-    destination: PayoutDestination,
+    destination: PayoutTarget,
 }
 
 /// The provider confirmed the money arrived.
@@ -299,6 +417,36 @@ impl Withdrawal<Requested> {
         transaction_id: LedgerTransactionId,
         now: DateTime<Utc>,
     ) -> Result<(Withdrawal<Debited>, LedgerTransaction), DomainError> {
+        self.debit_via(
+            PayoutRail::Bank,
+            wallet,
+            settlement,
+            revenue,
+            transaction_id,
+            now,
+        )
+    }
+
+    /// [`debit`](Self::debit) on a named rail.
+    ///
+    /// # Errors
+    ///
+    /// Everything [`debit`](Self::debit) returns, and additionally
+    /// [`DomainError::CurrencyMismatch`] for a Stellar withdrawal that is not in USD:
+    /// the rail is a dollar asset, and refusing here means no Stellar payout can be
+    /// debited in the wrong currency, whatever the caller does.
+    pub fn debit_via(
+        self,
+        rail: PayoutRail,
+        wallet: &LedgerAccount,
+        settlement: &LedgerAccount,
+        revenue: &LedgerAccount,
+        transaction_id: LedgerTransactionId,
+        now: DateTime<Utc>,
+    ) -> Result<(Withdrawal<Debited>, LedgerTransaction), DomainError> {
+        if rail == PayoutRail::Stellar {
+            require_usd(self.amount)?;
+        }
         if wallet.kind() != LedgerAccountKind::UserWallet
             || wallet.owner_user_id() != Some(self.user_id)
             || settlement.kind() != LedgerAccountKind::SettlementBank
@@ -314,7 +462,7 @@ impl Withdrawal<Requested> {
                 .entry(LedgerEntry::credit(settlement, self.amount)?)
                 .initiated_by(self.user_id)
                 .idempotency_key(self.idempotency_key)
-                .description("withdrawal to bank account");
+                .description(rail.description());
         if !self.fee.is_zero() {
             draft = draft.entry(LedgerEntry::credit(revenue, self.fee)?);
         }
@@ -368,11 +516,45 @@ impl Withdrawal<Debited> {
                 idempotency_key: self.idempotency_key,
                 state: Dispatched {
                     debit_transaction_id: self.state.debit_transaction_id,
-                    destination,
+                    destination: destination.into(),
                 },
             },
             instruction,
         )
+    }
+
+    /// Hand a **Stellar** payout to the outbox. Exists only on `Withdrawal<Debited>`,
+    /// for the same reason [`enqueue`](Self::enqueue) does.
+    ///
+    /// # Errors
+    ///
+    /// [`DomainError::CurrencyMismatch`] unless the withdrawal is in USD. Redundant
+    /// with [`debit_via`](Withdrawal::debit_via)'s check on the normal path, kept so
+    /// that no sequence of calls can produce a Stellar instruction in another currency.
+    pub fn enqueue_stellar(
+        self,
+        destination: StellarPayoutDestination,
+    ) -> Result<(Withdrawal<Dispatched>, StellarPayoutInstruction), DomainError> {
+        require_usd(self.amount)?;
+        let instruction = StellarPayoutInstruction {
+            idempotency_key: self.idempotency_key,
+            amount: self.amount,
+            destination: destination.clone(),
+            debit_transaction_id: self.state.debit_transaction_id,
+        };
+        Ok((
+            Withdrawal {
+                user_id: self.user_id,
+                amount: self.amount,
+                fee: self.fee,
+                idempotency_key: self.idempotency_key,
+                state: Dispatched {
+                    debit_transaction_id: self.state.debit_transaction_id,
+                    destination: destination.into(),
+                },
+            },
+            instruction,
+        ))
     }
 }
 
@@ -401,7 +583,7 @@ pub struct StoredDispatchedWithdrawal {
     /// The pending ledger transaction this withdrawal debited.
     pub debit_transaction_id: LedgerTransactionId,
     /// Where the payout was sent.
-    pub destination: PayoutDestination,
+    pub destination: PayoutTarget,
 }
 
 impl Withdrawal<Dispatched> {
@@ -445,7 +627,7 @@ impl Withdrawal<Dispatched> {
     }
 
     /// Where the payout was sent.
-    pub fn destination(&self) -> &PayoutDestination {
+    pub fn destination(&self) -> &PayoutTarget {
         &self.state.destination
     }
 
@@ -914,7 +1096,7 @@ mod tests {
             fee: ngn(dec!(50.00)),
             idempotency_key: IdempotencyKey::generate(),
             debit_transaction_id: LedgerTransactionId::generate(),
-            destination: destination(),
+            destination: destination().into(),
         }
     }
 
@@ -932,7 +1114,7 @@ mod tests {
         assert_eq!(withdrawal.fee(), ngn(dec!(50.00)));
         assert_eq!(withdrawal.idempotency_key(), key);
         assert_eq!(withdrawal.debit_transaction_id(), debit_transaction_id);
-        assert_eq!(withdrawal.destination(), &destination());
+        assert_eq!(withdrawal.destination(), &PayoutTarget::Bank(destination()));
     }
 
     #[test]
@@ -972,5 +1154,165 @@ mod tests {
                 right: Currency::Usd,
             }
         );
+    }
+
+    // ── the Stellar rail ──────────────────────────────────────────────────
+
+    fn usd(v: Decimal) -> Money {
+        Money::new(v, Currency::Usd).expect("test fixture within scale")
+    }
+
+    fn usd_fixture() -> Fixture {
+        let user_id = UserId::generate();
+        let platform_usd = |kind| {
+            LedgerAccount::platform(LedgerAccountId::generate(), kind, Currency::Usd).unwrap()
+        };
+        Fixture {
+            user_id,
+            wallet: LedgerAccount::user_wallet(LedgerAccountId::generate(), user_id, Currency::Usd),
+            settlement: platform_usd(LedgerAccountKind::SettlementBank),
+            revenue: platform_usd(LedgerAccountKind::PlatformRevenue),
+        }
+    }
+
+    fn stellar_destination() -> StellarPayoutDestination {
+        StellarPayoutDestination::new(
+            crate::wallet::value_object::StellarAddress::parse(
+                "GBRPYHIL2CI3FNQ4BXLFMNDLFJUNPU2HY3ZMFSHONUCEOASW7QC7OX2H",
+            )
+            .unwrap(),
+            crate::wallet::value_object::StellarMemo::Id(77),
+        )
+        .unwrap()
+    }
+
+    fn stellar_debited(f: &Fixture) -> (Withdrawal<Debited>, LedgerTransaction) {
+        Withdrawal::request(
+            f.user_id,
+            usd(dec!(50)),
+            usd(dec!(1)),
+            IdempotencyKey::generate(),
+        )
+        .unwrap()
+        .debit_via(
+            PayoutRail::Stellar,
+            &f.wallet,
+            &f.settlement,
+            &f.revenue,
+            LedgerTransactionId::generate(),
+            now(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_stellar_debit_is_the_same_three_legs_with_its_own_description() {
+        let f = usd_fixture();
+        let (_, tx) = stellar_debited(&f);
+
+        assert_eq!(tx.description(), "withdrawal to stellar account");
+        assert_eq!(tx.status(), TransactionStatus::Pending);
+        assert_eq!(tx.total_debits().unwrap(), tx.total_credits().unwrap());
+        assert_eq!(
+            tx.raw_signed_effect_on(f.wallet.id()).unwrap(),
+            usd(dec!(51))
+        );
+    }
+
+    #[test]
+    fn the_bank_rail_keeps_its_original_description() {
+        let f = fixture();
+        let (_, tx) = debited(&f);
+        assert_eq!(tx.description(), "withdrawal to bank account");
+    }
+
+    #[test]
+    fn a_stellar_withdrawal_in_naira_cannot_be_debited() {
+        let f = fixture();
+        let naira_request = Withdrawal::request(
+            f.user_id,
+            ngn(dec!(5000)),
+            ngn(dec!(10)),
+            IdempotencyKey::generate(),
+        )
+        .unwrap();
+
+        let refused = naira_request.debit_via(
+            PayoutRail::Stellar,
+            &f.wallet,
+            &f.settlement,
+            &f.revenue,
+            LedgerTransactionId::generate(),
+            now(),
+        );
+
+        assert!(
+            matches!(refused, Err(DomainError::CurrencyMismatch { .. })),
+            "{refused:?}"
+        );
+    }
+
+    #[test]
+    fn enqueueing_stellar_yields_an_instruction_with_the_net_amount_and_the_key() {
+        let f = usd_fixture();
+        let (debited, tx) = stellar_debited(&f);
+        let key = debited.idempotency_key();
+
+        let (dispatched, instruction) = debited.enqueue_stellar(stellar_destination()).unwrap();
+
+        assert_eq!(
+            instruction.amount(),
+            usd(dec!(50)),
+            "the recipient gets the amount, not amount + fee"
+        );
+        assert_eq!(instruction.idempotency_key(), key);
+        assert_eq!(instruction.debit_transaction_id(), tx.id());
+        assert_eq!(instruction.destination(), &stellar_destination());
+        assert_eq!(
+            dispatched.destination(),
+            &PayoutTarget::Stellar(stellar_destination())
+        );
+    }
+
+    #[test]
+    fn a_dispatched_stellar_withdrawal_settles_and_posts_the_debit() {
+        let f = usd_fixture();
+        let (debited, mut tx) = stellar_debited(&f);
+        let (dispatched, _) = debited.enqueue_stellar(stellar_destination()).unwrap();
+
+        let settled = dispatched.settle(&mut tx, "abc123", now()).unwrap();
+
+        assert_eq!(tx.status(), TransactionStatus::Posted);
+        assert_eq!(settled.provider_reference(), "abc123");
+    }
+
+    #[test]
+    fn a_failed_stellar_withdrawal_is_made_good_the_same_way_as_a_bank_one() {
+        let f = usd_fixture();
+        let (debited, mut tx) = stellar_debited(&f);
+        let (dispatched, _) = debited.enqueue_stellar(stellar_destination()).unwrap();
+
+        let compensation = dispatched
+            .fail(PayoutFailureReason::InvalidAccount)
+            .compensate(&mut tx, now())
+            .unwrap();
+
+        assert_eq!(
+            compensation,
+            Compensation::Archived,
+            "a pending debit is discarded, not reversed"
+        );
+        assert_eq!(tx.status(), TransactionStatus::Archived);
+    }
+
+    #[test]
+    fn a_stored_stellar_instruction_in_naira_is_refused() {
+        let refused = StellarPayoutInstruction::from_stored(
+            IdempotencyKey::generate(),
+            ngn(dec!(5000)),
+            stellar_destination(),
+            LedgerTransactionId::generate(),
+        );
+        assert!(matches!(refused, Err(DomainError::CurrencyMismatch { .. })));
     }
 }

@@ -217,7 +217,7 @@ impl DispatchOutboxPayouts {
                         let applied = settle_or_compensate_withdrawal(
                             &self.unit_of_work,
                             &debit,
-                            &payload,
+                            &payload.context()?,
                             resolution,
                             now,
                             &self.realtime,

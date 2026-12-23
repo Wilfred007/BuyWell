@@ -6,6 +6,46 @@ use crate::error::DomainError;
 use crate::wallet::entity::{LedgerAccount, LedgerEntry, LedgerTransactionDraft};
 use crate::wallet::value_object::{InitiatedVia, LedgerAccountKind, LedgerTransactionKind};
 
+/// The journal description every funding carries, before a provider is named.
+const FUNDING_DESCRIPTION: &str = "wallet funding";
+
+/// What follows the base description when a rail other than the original names
+/// itself: `"wallet funding via stellar"`.
+const VIA: &str = " via ";
+
+/// The journal description for a funding through `provider`.
+///
+/// # Why a description carries the provider
+///
+/// A ledger transaction does not record which provider it came from — its
+/// idempotency key is a hash, and every rail's funding is the same
+/// [`Funding`](crate::wallet::value_object::LedgerTransactionKind::Funding)
+/// kind. A reconciliation job diffing "every funding in the window" against *its
+/// own* provider's list would therefore report every other rail's credits as
+/// critical "missing from provider" mismatches. The description is the one place
+/// a funding can say where it came from without a schema change.
+///
+/// Paystack, the original rail, keeps the bare `"wallet funding"`, so every
+/// existing row and test is unchanged and an **unmarked** funding is read as
+/// Paystack's. Only a later rail adds `" via <provider>"`.
+pub fn description_for(provider: &str) -> String {
+    if provider == "paystack" {
+        FUNDING_DESCRIPTION.to_string()
+    } else {
+        format!("{FUNDING_DESCRIPTION}{VIA}{provider}")
+    }
+}
+
+/// The rail a funding description names, if it names one other than the
+/// original. `None` means unmarked — Paystack, or a description this module did
+/// not write.
+pub fn marked_provider(description: &str) -> Option<&str> {
+    description
+        .strip_prefix(FUNDING_DESCRIPTION)
+        .and_then(|rest| rest.strip_prefix(VIA))
+        .filter(|provider| !provider.is_empty())
+}
+
 /// Build the movement that credits a user's wallet from a payment the provider
 /// has confirmed.
 ///
@@ -52,6 +92,33 @@ pub fn build(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn paystack_keeps_the_original_description_and_other_rails_name_themselves() {
+        assert_eq!(description_for("paystack"), "wallet funding");
+        assert_eq!(description_for("stellar"), "wallet funding via stellar");
+    }
+
+    #[test]
+    fn a_description_names_its_rail_only_when_it_was_marked() {
+        assert_eq!(
+            marked_provider("wallet funding via stellar"),
+            Some("stellar")
+        );
+        assert_eq!(
+            marked_provider("wallet funding"),
+            None,
+            "unmarked is Paystack's"
+        );
+        assert_eq!(
+            marked_provider(""),
+            None,
+            "a test fixture with no description"
+        );
+        assert_eq!(marked_provider("wallet funding via "), None);
+        assert_eq!(marked_provider("something else via stellar"), None);
+    }
+
     use crate::wallet::value_object::{EntryDirection, TransactionStatus};
     use chrono::{DateTime, Utc};
     use kudicall_common::{Currency, LedgerAccountId, LedgerTransactionId, UserId};

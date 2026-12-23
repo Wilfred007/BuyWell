@@ -11,6 +11,7 @@ use kudicall_domain::wallet::entity::ReconciliationIssue;
 use kudicall_domain::wallet::port::{
     LedgerRepository, PaymentProvider, PaystackTransactionFetcher, ReconciliationIssueRepository,
 };
+use kudicall_domain::wallet::service::funding;
 use kudicall_domain::wallet::service::reconciliation::{classify, LedgerRecord, ProviderRecord};
 use kudicall_domain::wallet::value_object::LedgerTransactionKind;
 
@@ -112,6 +113,14 @@ impl ReconcilePaystackTransactions {
                 .idempotency_key()
                 .is_some_and(|key| seen_keys.contains(&key));
             if already_matched {
+                continue;
+            }
+
+            // Another rail's credit is that rail's to reconcile. Without this,
+            // every Stellar deposit in the window would be reported here as a
+            // critical "recorded, never moved" mismatch. Unmarked fundings —
+            // every one written before a second rail existed — are Paystack's.
+            if funding::marked_provider(tx.description()).is_some() {
                 continue;
             }
 

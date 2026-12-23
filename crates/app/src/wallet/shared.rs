@@ -9,14 +9,16 @@
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
-use kudicall_common::{Currency, LedgerAccountId, LedgerTransactionId, UserId, WalletId};
+use kudicall_common::{
+    Currency, IdempotencyKey, LedgerAccountId, LedgerTransactionId, Money, UserId, WalletId,
+};
 use kudicall_domain::error::DomainError;
 use kudicall_domain::realtime::{RealtimeEvent, RealtimePublisher};
 use kudicall_domain::wallet::entity::{BalanceSnapshot, LedgerAccount, LedgerTransaction, Wallet};
 use kudicall_domain::wallet::invariant::non_negative;
 use kudicall_domain::wallet::port::{CachedResponse, LedgerRepository, WalletTx, WalletUnitOfWork};
 use kudicall_domain::wallet::service::withdrawal::{
-    Compensation, PayoutDestination, PayoutFailureReason, StoredDispatchedWithdrawal, Withdrawal,
+    Compensation, PayoutFailureReason, PayoutTarget, StoredDispatchedWithdrawal, Withdrawal,
 };
 use kudicall_domain::wallet::value_object::{
     LedgerAccountKind, LedgerTransactionKind, TransactionStatus,
@@ -25,7 +27,6 @@ use serde::de::DeserializeOwned;
 use serde::Serialize;
 
 use crate::error::UseCaseError;
-use crate::wallet::withdraw_funds::PayoutPayload;
 
 /// Open a wallet and its ledger account for a user who has none, inside the
 /// caller's transaction.
@@ -87,6 +88,21 @@ pub(crate) fn decode_receipt<T: DeserializeOwned>(
     })
 }
 
+/// What [`settle_or_compensate_withdrawal`] needs to know about a withdrawal,
+/// independent of the rail that carried it.
+///
+/// Both rails' outbox payloads reduce to this: the amount the recipient was to
+/// receive, the key the request carried, and where it was going. Everything else
+/// the settle logic needs it re-derives from the ledger transaction itself.
+pub(crate) struct WithdrawalContext {
+    /// What the recipient was to receive — net of the fee.
+    pub amount: Money,
+    /// The originating request's idempotency key.
+    pub idempotency_key: IdempotencyKey,
+    /// Where the money was going.
+    pub target: PayoutTarget,
+}
+
 /// What the provider told us about a dispatched withdrawal.
 ///
 /// Shared by `HandleMonnifyWebhook`, which learns this from a signed webhook,
@@ -137,7 +153,7 @@ pub(crate) enum SettleApplied {
 pub(crate) async fn settle_or_compensate_withdrawal(
     unit_of_work: &Arc<dyn WalletUnitOfWork>,
     debit: &LedgerTransaction,
-    payload: &PayoutPayload,
+    context: &WithdrawalContext,
     resolution: SettleResolution,
     now: DateTime<Utc>,
     realtime: &Arc<dyn RealtimePublisher>,
@@ -158,18 +174,18 @@ pub(crate) async fn settle_or_compensate_withdrawal(
     // from the ledger transaction itself, rather than trusting a second
     // stored copy, is what `from_stored`'s re-run invariants are for.
     let total_debit = debit.total_debits()?;
-    let fee = (total_debit - payload.amount).map_err(DomainError::from)?;
+    let fee = (total_debit - context.amount).map_err(DomainError::from)?;
 
     let withdrawal = Withdrawal::from_stored(StoredDispatchedWithdrawal {
         user_id,
-        amount: payload.amount,
+        amount: context.amount,
         fee,
-        idempotency_key: payload.idempotency_key,
+        idempotency_key: context.idempotency_key,
         debit_transaction_id: debit.id(),
-        destination: PayoutDestination::new(&payload.bank_code, &payload.account_number)?,
+        destination: context.target.clone(),
     })?;
 
-    let currency = payload.amount.currency();
+    let currency = context.amount.currency();
     let mut tx = unit_of_work.begin().await?;
 
     let Some((mut locked_transaction, sequences)) =
@@ -250,8 +266,8 @@ pub(crate) async fn settle_or_compensate_withdrawal(
             _ => LedgerTransactionKind::Reversal,
         };
         let description = match outcome {
-            SettleApplied::Settled => format!("Withdrawal of {} settled", payload.amount),
-            _ => format!("Withdrawal of {} reversed", payload.amount),
+            SettleApplied::Settled => format!("Withdrawal of {} settled", context.amount),
+            _ => format!("Withdrawal of {} reversed", context.amount),
         };
         if let Err(e) = realtime
             .publish(
@@ -259,7 +275,7 @@ pub(crate) async fn settle_or_compensate_withdrawal(
                 RealtimeEvent::BalanceUpdated {
                     new_balance,
                     transaction_kind: transaction_kind.as_str().to_string(),
-                    amount: payload.amount,
+                    amount: context.amount,
                     transaction_id: debit.id(),
                 },
             )
@@ -272,7 +288,7 @@ pub(crate) async fn settle_or_compensate_withdrawal(
                 user_id,
                 RealtimeEvent::TransactionNotification {
                     transaction_kind: transaction_kind.as_str().to_string(),
-                    amount: payload.amount,
+                    amount: context.amount,
                     description,
                     transaction_id: debit.id(),
                 },
