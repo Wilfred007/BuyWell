@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO stellar_watcher_cursors (account, paging_token)\n            VALUES ($1, $2)\n            ON CONFLICT (account)\n            DO UPDATE SET paging_token = EXCLUDED.paging_token, updated_at = now()\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9de99e2cad263e42aa60cb62ea5028ebbb10a6aa61666d3a470723a3e7d6e708"
+}

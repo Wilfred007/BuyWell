@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO stellar_payouts\n                (idempotency_key, tx_hash, envelope_xdr, sequence, max_time, status, failure)\n            VALUES ($1, $2, $3, $4, $5, $6, $7)\n            ON CONFLICT (idempotency_key) DO NOTHING\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Int8",
+        "Timestamptz",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5fc031a3ac056cfed8636e26105e1e7812608e83d3eb5a0d20355b620e1faf99"
+}

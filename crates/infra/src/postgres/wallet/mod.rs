@@ -22,6 +22,10 @@ pub(crate) mod idempotency_store;
 mod ledger_repository;
 mod outbox;
 mod reconciliation_issue_repository;
+mod stellar_funding_intents;
+mod stellar_observed_payment_store;
+mod stellar_payout_envelope_store;
+mod stellar_watcher_cursor_store;
 pub(crate) mod types;
 mod unit_of_work;
 mod wallet_repository;
@@ -37,6 +41,10 @@ pub use idempotency_store::PgIdempotencyStore;
 pub use ledger_repository::PgLedgerRepository;
 pub use outbox::{ClaimedMessage, PgOutbox};
 pub use reconciliation_issue_repository::PgReconciliationIssueRepository;
+pub use stellar_funding_intents::PgStellarFundingIntents;
+pub use stellar_observed_payment_store::PgStellarObservedPaymentStore;
+pub use stellar_payout_envelope_store::PgStellarPayoutEnvelopeStore;
+pub use stellar_watcher_cursor_store::PgStellarWatcherCursorStore;
 pub use unit_of_work::PgWalletUnitOfWork;
 pub use wallet_repository::PgWalletRepository;
 pub use webhook_event_store::PgWebhookEventStore;
@@ -53,6 +61,8 @@ mod reconciliation_issue_repository_tests;
 mod repository_tests;
 #[cfg(test)]
 mod schema_tests;
+#[cfg(test)]
+mod stellar_adapters_tests;
 #[cfg(test)]
 mod stellar_schema_tests;
 #[cfg(test)]

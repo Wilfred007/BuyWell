@@ -12,6 +12,21 @@ members = ["crates/*", "xtask"]
 exclude = ["crates/legacy"]
 
 [workspace.dependencies]
+# Official Stellar strkey codec (stellar/rs-stellar-strkey, Apache-2.0). Used by
+# `infra` to verify the CRC16 checksum of every account id read off Horizon —
+# the one check `domain::StellarAddress` deliberately does not do, since `domain`
+# takes no encoding dependency. Tiny, no async runtime.
+stellar-strkey = "1.0.1"
+# Stellar XDR types (stellar/rs-stellar-xdr, Apache-2.0), used by `infra` to build
+# and encode payment transactions and to read a failed transaction's result codes.
+# The transaction hash that is signed comes from this crate's own
+# `Transaction::hash`, not a hand-rolled copy of the signature-payload layout —
+# the one calculation that must be exactly right is the one we do not rewrite.
+# `base64` is how Horizon takes and returns envelopes and results.
+stellar-xdr = { version = "30.0.0", default-features = false, features = ["std", "base64"] }
+# Ed25519 signing for Stellar payouts (RustCrypto/dalek, BSD-3-Clause). `zeroize`
+# (a default feature) scrubs the key from memory on drop, in the spirit of ADR 0002.
+ed25519-dalek = "2.1.1"
 # Shared dependency versions for the new crates (common, domain, app, infra,
 # api, server) are declared here as those crates are added, and members opt in
 # with `{ workspace = true }`. The legacy crate keeps its own [dependencies]

@@ -14,7 +14,7 @@ use crate::postgres::wallet::parse_currency;
 /// The `funding_intent_status` Postgres enum.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
 #[sqlx(type_name = "funding_intent_status", rename_all = "snake_case")]
-enum DbFundingIntentStatus {
+pub(super) enum DbFundingIntentStatus {
     Pending,
     Fulfilled,
     Abandoned,

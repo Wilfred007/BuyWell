@@ -2,6 +2,7 @@
 //! the outbox, and read-only reporting queries. Organised by context; SQLx
 //! macros live here only.
 
+pub mod advisory_lock;
 pub mod catalog;
 // Kept adjacent to, rather than reordering, the bounded-context exports that
 // predate the calls adapter.
