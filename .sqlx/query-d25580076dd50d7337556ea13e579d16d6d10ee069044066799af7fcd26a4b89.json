@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE users\n            SET transaction_pin_hash       = $2,\n                pin_failed_attempts        = $3,\n                pin_locked_until           = $4,\n                pin_reset_authorized_until = $5,\n                updated_at                 = now()\n            WHERE id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int4",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d25580076dd50d7337556ea13e579d16d6d10ee069044066799af7fcd26a4b89"
+}

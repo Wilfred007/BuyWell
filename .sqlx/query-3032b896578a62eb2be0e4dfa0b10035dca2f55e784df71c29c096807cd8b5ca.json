@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.id, m.url AS \"url!\"\n               FROM service_media sm\n               JOIN media m ON m.id = sm.media_id\n               WHERE sm.service_id = $1 AND m.status = 'ready' AND m.kind = 'image' AND m.url IS NOT NULL\n               ORDER BY sm.position",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "url!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "3032b896578a62eb2be0e4dfa0b10035dca2f55e784df71c29c096807cd8b5ca"
+}

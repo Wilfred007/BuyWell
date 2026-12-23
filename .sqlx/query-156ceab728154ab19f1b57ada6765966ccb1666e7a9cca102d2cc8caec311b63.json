@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, name, description, icon_media_id, is_active, created_at, updated_at, COALESCE((SELECT m.url FROM media m WHERE m.id = store_categories.icon_media_id), icon_url) AS \"icon_url?\", (SELECT COUNT(*) FROM store_category_assignments sca JOIN stores s ON s.id = sca.store_id AND s.status = 'active' WHERE sca.category_id = store_categories.id) AS \"total_stores!\" FROM store_categories WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "icon_media_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "is_active",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 5,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "icon_url?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "total_stores!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "156ceab728154ab19f1b57ada6765966ccb1666e7a9cca102d2cc8caec311b63"
+}

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                    SELECT COUNT(*) as count\n                    FROM products p\n                    LEFT JOIN (\n                        SELECT CAST(s.id AS TEXT) AS store_id_str,\n                               CASE WHEN kv.status = 'Verified' THEN true ELSE false END AS is_kyc_verified\n                        FROM stores s\n                        JOIN users u ON s.owner_id = u.id\n                        LEFT JOIN kyc_verifications kv ON u.id = kv.user_id\n                    ) AS store_check ON CAST(p.store_id AS TEXT) = store_check.store_id_str\n                    WHERE store_check.is_kyc_verified = true\n                    AND p.category_id = $1\n                    AND (p.product_name ILIKE $2 OR p.description ILIKE $2)\n                    ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "fcd9b65629f9e3a0c6f32fc5a816a9d7e9476ecc6c8f7155c4b59c74dc561553"
+}

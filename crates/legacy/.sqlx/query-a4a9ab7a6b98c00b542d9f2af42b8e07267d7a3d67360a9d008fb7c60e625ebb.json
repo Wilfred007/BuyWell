@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT id, service_id, package_name, package_description, package_price, package_status, image_id, created_at, updated_at\n            FROM service_packages\n            WHERE id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "service_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "package_name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "package_description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "package_price",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 5,
+        "name": "package_status",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 6,
+        "name": "image_id",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "a4a9ab7a6b98c00b542d9f2af42b8e07267d7a3d67360a9d008fb7c60e625ebb"
+}

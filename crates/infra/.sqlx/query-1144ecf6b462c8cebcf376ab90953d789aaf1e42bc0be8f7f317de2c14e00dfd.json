@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT\n            s.id AS store_id,\n            s.owner_user_id AS owner_user_id,\n            s.name AS name,\n            s.created_at AS created_at\n        FROM stores s\n        WHERE s.status = 'active'\n          AND EXISTS (\n              SELECT 1 FROM products p\n              WHERE p.store_id = s.id\n                AND p.is_active\n                AND p.name ILIKE '%' || $1 || '%'\n          )\n          AND EXISTS (\n              SELECT 1\n              FROM (\n                  SELECT s.owner_user_id AS user_id\n                  UNION\n                  SELECT stm.user_id FROM store_team_members stm WHERE stm.store_id = s.id\n              ) team\n              JOIN device_tokens dt ON dt.user_id = team.user_id\n              WHERE dt.token <> ''\n          )\n        ORDER BY s.created_at, s.id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "owner_user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "1144ecf6b462c8cebcf376ab90953d789aaf1e42bc0be8f7f317de2c14e00dfd"
+}

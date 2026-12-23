@@ -1,0 +1,98 @@
+# cargo-deny configuration. Run: cargo deny check
+#
+# Note: architectural layer boundaries (e.g. domain must not depend on sqlx)
+# are enforced by `cargo xtask check-layers`, not here — cargo-deny cannot
+# express per-crate dependency bans. This file covers advisories, licenses,
+# and sources.
+
+[advisories]
+version = 2
+yanked = "deny"
+# Deferred advisories — each a conscious, tracked risk acceptance, never a
+# silence. Every fix below requires a breaking parent upgrade that belongs in the
+# workspace rebuild (the api/infra crates already run current deps), not a
+# throwaway retrofit into the legacy crate; `rsa` has no fixed release at all.
+# Revisit each when its crate is rebuilt. Never add an ID here without a reason.
+ignore = [
+    # ring <0.17 (AES panic) via jsonwebtoken 8 + livekit-api 0.2. Fix needs
+    # jsonwebtoken 9 (breaking, touches auth) + newer livekit — do it in the
+    # rebuilt auth/infra crates, not a legacy retrofit.
+    { id = "RUSTSEC-2025-0009", reason = "ring<0.17 via jsonwebtoken 8 / livekit-api; fix needs breaking upgrades, scheduled for the rebuild" },
+    # idna <1.0 (punycode) via validator 0.16. Fix needs validator 0.18, a
+    # breaking change across every DTO — do it in the rebuilt api crate.
+    { id = "RUSTSEC-2024-0421", reason = "idna<1.0 via validator 0.16; fix needs validator 0.18 (breaking, all DTO validation), scheduled for the rebuild" },
+    # rustls-webpki 0.101 (name constraints x2 + CRL panic) via rustls 0.21 under
+    # the aws-sdk-s3/aws-config stack (smithy legacy-rustls-ring). Moving to
+    # rustls 0.23 needs rebuilding the AWS SDK feature set or a custom S3 http
+    # client; do it in the infra crate where R2 is wired and testable.
+    { id = "RUSTSEC-2026-0098", reason = "rustls-webpki 0.101 via aws-sdk rustls 0.21; TLS-stack change scheduled for the infra rebuild" },
+    { id = "RUSTSEC-2026-0099", reason = "rustls-webpki 0.101 via aws-sdk rustls 0.21; TLS-stack change scheduled for the infra rebuild" },
+    { id = "RUSTSEC-2026-0104", reason = "rustls-webpki 0.101 via aws-sdk rustls 0.21; TLS-stack change scheduled for the infra rebuild" },
+    # rsa 0.9 (Marvin timing) — NO fixed release exists. The dead RSA-OAEP decrypt
+    # path was removed (b60b13d); the only remaining use is firebase_service
+    # signing GCS canonical requests (RSA-PKCS1v15 over our own data → low timing
+    # exposure). Re-evaluate if a fixed rsa ships or signing moves to aws-lc-rs.
+    { id = "RUSTSEC-2023-0071", reason = "rsa has no fixed release; remaining use is signing our own GCS requests (low Marvin exposure); dead decrypt path already removed" },
+
+    # --- Unmaintained crates -------------------------------------------------
+    # Informational, not vulnerabilities: these crates no longer receive updates.
+    # All but dotenv are transitive (unfixable without an upstream release) and
+    # drop out as their parents are upgraded in the rebuild. Listed individually
+    # so a NEW unmaintained crate still trips the gate.
+    { id = "RUSTSEC-2021-0141", reason = "dotenv unmaintained; direct dep — replace with the dotenvy fork during legacy cleanup" },
+    { id = "RUSTSEC-2020-0036", reason = "failure unmaintained; transitive, no live vuln; drops out when its parent is upgraded in the rebuild" },
+    { id = "RUSTSEC-2020-0168", reason = "mach unmaintained; transitive, no live vuln; drops out in the rebuild" },
+    { id = "RUSTSEC-2024-0320", reason = "yaml-rust unmaintained; transitive (config crate), no live vuln; drops out in the rebuild" },
+    { id = "RUSTSEC-2024-0370", reason = "proc-macro-error unmaintained; transitive build dep; drops out with newer derive macros in the rebuild" },
+    { id = "RUSTSEC-2024-0436", reason = "paste unmaintained; transitive proc-macro dep; drops out in the rebuild" },
+    { id = "RUSTSEC-2025-0010", reason = "ring<0.17 unmaintained; same crate as RUSTSEC-2025-0009; cleared when jsonwebtoken 9 lands in the rebuild" },
+    { id = "RUSTSEC-2025-0119", reason = "number_prefix unmaintained; transitive, no live vuln; drops out in the rebuild" },
+    { id = "RUSTSEC-2025-0134", reason = "rustls-pemfile unmaintained; transitive under the aws/rustls stack; drops out with the rustls-0.23 TLS change in the infra rebuild" },
+]
+
+[licenses]
+version = 2
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-DFS-2016",
+    "Unicode-3.0",
+    "Zlib",
+    "MPL-2.0",
+    "CC0-1.0",
+    # Mozilla's baked-in CA set (webpki-roots) ships under this permissive
+    # *data* license. It carries no copyleft obligation on our code.
+    "CDLA-Permissive-2.0",
+]
+confidence-threshold = 0.9
+# Our own workspace crates are `publish = false` and carry no `license` field on
+# purpose (proprietary, never published). Do not license-check them; this keeps
+# the report focused on third-party licenses.
+private = { ignore = true }
+# ring 0.16 bundles a combined LICENSE file whose OpenSSL clause cargo-deny
+# cannot classify with confidence. Scope the OpenSSL allowance to ring alone so
+# nothing else silently gains it. Falls away once ring reaches >=0.17 (ISC/MIT).
+exceptions = [
+    { crate = "ring", allow = ["OpenSSL"] },
+]
+
+# Assert ring's license explicitly — cargo-deny's canonical clarify example. The
+# hash is ring 0.16's LICENSE file as reported by the tool.
+[[licenses.clarify]]
+crate = "ring"
+expression = "MIT AND ISC AND OpenSSL"
+license-files = [
+    { path = "LICENSE", hash = 0xbd0eed23 },
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

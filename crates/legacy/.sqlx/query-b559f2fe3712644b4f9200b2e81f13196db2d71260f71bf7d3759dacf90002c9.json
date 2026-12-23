@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT \n                l.label_text,\n                COUNT(DISTINCT sl.store_id) as total_stores,\n                AVG(lp.label_effectiveness_score) as avg_effectiveness_score,\n                SUM(lp.views_since_assignment) as total_views,\n                SUM(lp.conversions_since_assignment) as total_conversions,\n                SUM(lp.revenue_since_assignment) as total_revenue\n            FROM labels l\n            LEFT JOIN store_labels sl ON l.id = sl.label_id AND sl.is_active = true\n            LEFT JOIN label_performance lp ON l.id = lp.label_id\n            WHERE l.id = $1\n            GROUP BY l.id, l.label_text\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "label_text",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 1,
+        "name": "total_stores",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "avg_effectiveness_score",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 3,
+        "name": "total_views",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "total_conversions",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "total_revenue",
+        "type_info": "Numeric"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "b559f2fe3712644b4f9200b2e81f13196db2d71260f71bf7d3759dacf90002c9"
+}

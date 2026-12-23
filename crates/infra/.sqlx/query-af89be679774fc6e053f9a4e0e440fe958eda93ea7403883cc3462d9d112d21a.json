@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO ledger_transactions\n                (id, kind, status, currency, initiated_via, description, created_at, posted_at)\n            VALUES ($1, 'purchase'::ledger_tx_kind, 'posted'::ledger_tx_status, 'NGN',\n                    'api'::initiated_via, 'test fixture', now(), now())\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "af89be679774fc6e053f9a4e0e440fe958eda93ea7403883cc3462d9d112d21a"
+}

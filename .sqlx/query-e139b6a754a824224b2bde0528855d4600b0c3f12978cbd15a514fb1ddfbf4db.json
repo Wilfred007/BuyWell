@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT balance, last_entry_seq\n            FROM ledger_balance_snapshots\n            WHERE account_id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "balance",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 1,
+        "name": "last_entry_seq",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "e139b6a754a824224b2bde0528855d4600b0c3f12978cbd15a514fb1ddfbf4db"
+}

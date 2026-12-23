@@ -1,0 +1,17 @@
+# Bounds voluntary disruption (node drains, cluster upgrades) so at least one
+# replica keeps serving. Does not protect against involuntary disruption
+# (crashes, OOM kills) — that's what the readiness probe and replica count
+# are for.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: kudicall-server
+  labels:
+    app.kubernetes.io/name: kudicall-server
+    app.kubernetes.io/component: server
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kudicall-server
+      app.kubernetes.io/component: server

@@ -1,0 +1,83 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT DISTINCT\n                r.id, r.user_id, r.keyword_id, r.category_id, r.status, r.assigned_store_id,\n                r.conversation_id, r.expires_at, r.created_at, r.updated_at,\n                t.store_id AS target_store_id\n            FROM chat_requests r\n            JOIN chat_request_targets t ON t.request_id = r.id\n            JOIN store_team_members stm ON stm.store_id = t.store_id\n            WHERE stm.user_id = $1\n              AND r.status = 'pending'\n              AND t.response_status = 'pending'\n              AND r.expires_at > $2\n            ORDER BY r.created_at DESC\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "keyword_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "category_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "assigned_store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 6,
+        "name": "conversation_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 7,
+        "name": "expires_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 9,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 10,
+        "name": "target_store_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "91358d1951e0d82e6268f0184e4341fedc6dc99da2c4ea0c7bdbd0be4dedf083"
+}

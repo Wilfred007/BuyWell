@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT oi.id,\n                   (SELECT pi.url FROM product_images pi\n                     WHERE pi.product_id = oi.product_id\n                     ORDER BY pi.position\n                     LIMIT 1) AS image_url\n            FROM order_items oi\n            WHERE oi.order_id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "image_url",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "a975a79a82a7f84e782d61f4b58f0a16122232c9ccce7f6f64839c125edff5f8"
+}

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                SELECT COUNT(*) as \"count!\"\n                FROM calls c\n                WHERE c.status = 'spam'\n                  AND c.created_at >= NOW() - INTERVAL '1 hour' * $1\n                ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Float8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "2e013cc96c7a3465975f723013843427ad513fc15ebc7a83af55817e7f7495fc"
+}

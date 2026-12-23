@@ -1,0 +1,96 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                SELECT\n                    p.id, p.store_id as \"store_id: OtherUuid\", p.product_name, p.price as \"price!\",\n                    p.category_id, p.status, p.quantity, p.description, p.created_at, p.updated_at,\n                    uc.name as category_name,\n                    COALESCE(st.name, 'Unknown Store') AS \"store_name!: String\",\n                    st.logo_image_id AS store_logo_image_id\n                FROM products p\n                JOIN user_categories uc ON p.category_id = uc.id\n                LEFT JOIN stores st ON p.store_id = st.id\n                WHERE p.store_id = $1\n                ORDER BY p.created_at DESC\n                LIMIT $2 OFFSET $3\n                ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "store_id: OtherUuid",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "product_name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "price!",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 4,
+        "name": "category_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "status",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 6,
+        "name": "quantity",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 9,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 10,
+        "name": "category_name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 11,
+        "name": "store_name!: String",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 12,
+        "name": "store_logo_image_id",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      null,
+      true
+    ]
+  },
+  "hash": "56f218100cda818071fd193ba2c1d483c2d9c796cbfec65c332f3c2656c60c35"
+}

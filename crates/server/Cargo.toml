@@ -1,0 +1,66 @@
+[package]
+name = "kudicall-server"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "kudicall-server"
+path = "src/main.rs"
+
+[dependencies]
+kudicall-common = { path = "../common" }
+kudicall-domain = { path = "../domain" }
+kudicall-app = { path = "../app" }
+kudicall-infra = { path = "../infra" }
+kudicall-api = { path = "../api" }
+
+# server is the composition root and the only crate that may depend on all
+# layers. It wires infra adapters into app use cases and serves the api.
+actix-web = { workspace = true }
+utoipa = { workspace = true }
+utoipa-swagger-ui = { workspace = true }
+sqlx = { workspace = true, features = ["migrate"] }
+serde = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+thiserror = { workspace = true }
+reqwest = { workspace = true }
+aws-sdk-s3 = { workspace = true }
+chrono = { workspace = true }
+actix-web-prom = { workspace = true }
+prometheus = { workspace = true }
+sentry = { workspace = true }
+sentry-actix = { workspace = true }
+rust_decimal = { workspace = true }
+# Real (not dev-only) dependency for the `reconcile_users` bin, which decodes
+# a raw `users.id` column via `sqlx::query!` outside any domain type. Already
+# a direct dependency of every other new-stack crate; `kudicall-server`'s own
+# production code (`main.rs`) just never needed it directly until now.
+uuid = { workspace = true }
+
+[dev-dependencies]
+async-trait = { workspace = true }
+serde_json = { workspace = true }
+# Already the workspace's provider-stubbing crate (see `infra`). Used here so a
+# funding end-to-end exercises the real Paystack client against a stub server,
+# rather than a fake that could drift from the adapter.
+wiremock = { workspace = true }
+# Already used by `infra::monnify::MonnifyWebhookGateway` (P7-11) for the same
+# HMAC-SHA512 scheme. Used here to sign a real Monnify webhook body for the
+# withdrawal end-to-end tests (P7-14), the same way `wiremock` stubs the
+# provider side.
+hmac = { workspace = true }
+sha2 = { workspace = true }
+# `#[sqlx::test]` runs on plain tokio, not actix's per-worker `LocalSet` —
+# `actix_web::rt::spawn` (what `http::run` itself uses) needs that `LocalSet`
+# and panics without one. The concurrency test spawns ordinary `Send` futures,
+# so plain `tokio::spawn` is both correct and simpler here.
+tokio = { workspace = true }
+# The two-replica realtime test (spec §3.6) needs a real WS client over a
+# real TCP connection — nothing else in the tree provides one.
+# `default-features = false`: the test only ever connects to
+# `ws://127.0.0.1`, so no TLS backend is needed.
+awc = { version = "3", default-features = false }
+# `StreamExt::next()` to read frames off the WS client connection above.
+futures-util = { workspace = true }

@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT group_id, min_selections, max_selections\n            FROM instant_product_complimentary_groups\n            WHERE instant_product_message_id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "group_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "min_selections",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "max_selections",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "09b5c670b8a5a13e369c20a4b0a6d27fe9eae57319b0a4857886ba80c15bbe35"
+}

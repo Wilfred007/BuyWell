@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT day_of_week, open_time, close_time\n            FROM store_hours\n            WHERE store_id = $1\n            ORDER BY day_of_week\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "day_of_week",
+        "type_info": "Int2"
+      },
+      {
+        "ordinal": 1,
+        "name": "open_time",
+        "type_info": "Time"
+      },
+      {
+        "ordinal": 2,
+        "name": "close_time",
+        "type_info": "Time"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "48d48fe680ae42f6fd51837d127c0fbc34a110fd31372ee76fe3906bfb348421"
+}

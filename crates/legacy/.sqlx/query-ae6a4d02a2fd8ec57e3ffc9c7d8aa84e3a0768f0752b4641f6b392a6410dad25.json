@@ -1,0 +1,54 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE cart_items \n            SET quantity = $1, updated_at = NOW()\n            FROM carts c\n            WHERE cart_items.id = $2 \n                AND cart_items.cart_id = c.id \n                AND c.user_id = $3\n            RETURNING cart_items.id, cart_items.cart_id, cart_items.product_id, \n                     cart_items.quantity, cart_items.price, c.store_id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "cart_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "product_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "quantity",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "price",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 5,
+        "name": "store_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int4",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "ae6a4d02a2fd8ec57e3ffc9c7d8aa84e3a0768f0752b4641f6b392a6410dad25"
+}

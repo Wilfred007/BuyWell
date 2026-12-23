@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO keywords (id, name, is_active) VALUES ($1, 'Jollof Rice', true)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cd01c48f8bf1ab34f6693d0935204455d0f91b3353439ef824ab138aaf4f5971"
+}

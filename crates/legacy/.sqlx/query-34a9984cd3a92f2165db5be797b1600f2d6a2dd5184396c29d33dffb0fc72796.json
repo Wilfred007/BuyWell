@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT \n                date_trunc('hour', created_at) as timestamp,\n                COUNT(*)::bigint as total_calls,\n                COUNT(*) FILTER (WHERE status = 'accepted')::bigint as successful_calls,\n                COUNT(*) FILTER (WHERE status = 'pending' AND created_at < NOW() - INTERVAL '5 minutes')::bigint as missed_calls,\n                COUNT(*) FILTER (WHERE status = 'declined')::bigint as declined_calls,\n                COUNT(*) FILTER (WHERE status = 'spam')::bigint as spam_calls\n            FROM calls\n            WHERE created_at >= NOW() - INTERVAL '1 hour' * $1\n            GROUP BY date_trunc('hour', created_at)\n            ORDER BY timestamp\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "timestamp",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 1,
+        "name": "total_calls",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "successful_calls",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "missed_calls",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "declined_calls",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "spam_calls",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Float8"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "34a9984cd3a92f2165db5be797b1600f2d6a2dd5184396c29d33dffb0fc72796"
+}

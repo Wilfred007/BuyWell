@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE outbox\n            SET status = 'dispatched'::outbox_status,\n                dispatched_at = $2,\n                attempts = attempts + 1\n            WHERE id = $1 AND status <> 'dispatched'::outbox_status\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1e38ec1eb5734ecccf97d0c48c0425a6e3cf5fbaf80cb13a25461e5d0ff39c30"
+}

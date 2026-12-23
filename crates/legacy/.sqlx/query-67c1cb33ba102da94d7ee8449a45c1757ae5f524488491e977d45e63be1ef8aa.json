@@ -1,0 +1,101 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT sq.*, s.service_name\n            FROM service_quotes sq\n            JOIN cart_items ci ON sq.cart_item_id = ci.id\n            JOIN carts c ON ci.cart_id = c.id\n            JOIN services s ON sq.service_id = s.id\n            WHERE sq.cart_item_id = $1 AND c.user_id = $2\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "cart_item_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "service_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "customer_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "vendor_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 5,
+        "name": "store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 6,
+        "name": "quoted_price",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 7,
+        "name": "vendor_message",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "status",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 9,
+        "name": "expires_at",
+        "type_info": "Timestamp"
+      },
+      {
+        "ordinal": 10,
+        "name": "created_at",
+        "type_info": "Timestamp"
+      },
+      {
+        "ordinal": 11,
+        "name": "updated_at",
+        "type_info": "Timestamp"
+      },
+      {
+        "ordinal": 12,
+        "name": "final_price",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 13,
+        "name": "service_name",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "67c1cb33ba102da94d7ee8449a45c1757ae5f524488491e977d45e63be1ef8aa"
+}

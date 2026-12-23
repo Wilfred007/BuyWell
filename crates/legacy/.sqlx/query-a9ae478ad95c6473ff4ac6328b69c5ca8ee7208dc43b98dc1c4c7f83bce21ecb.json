@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                SELECT\n                    s.id,\n                    s.store_id,\n                    s.service_name,\n                    s.pricing_type,\n                    s.base_price,\n                    s.min_price,\n                    s.max_price,\n                    s.description,\n                    COALESCE(c.name, 'Uncategorized') AS category_name\n                FROM services s\n                LEFT JOIN user_categories c ON s.category_id = c.id\n                WHERE s.id = $1\n                ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "service_name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "pricing_type",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 4,
+        "name": "base_price",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 5,
+        "name": "min_price",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 6,
+        "name": "max_price",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 7,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "category_name",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "a9ae478ad95c6473ff4ac6328b69c5ca8ee7208dc43b98dc1c4c7f83bce21ecb"
+}

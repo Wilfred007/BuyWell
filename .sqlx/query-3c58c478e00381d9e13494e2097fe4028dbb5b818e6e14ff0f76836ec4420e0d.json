@@ -1,0 +1,85 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT p.id, p.store_id, p.name, p.description, p.price_amount,\n                   p.is_active, p.created_at, p.updated_at,\n                   pl.created_at AS liked_at,\n                   s.name AS store_name,\n                   (SELECT pi.url FROM product_images pi\n                     WHERE pi.product_id = p.id\n                     ORDER BY pi.position\n                     LIMIT 1) AS \"image_url?\"\n            FROM product_likes pl\n            JOIN products p ON p.id = pl.product_id\n            JOIN stores s ON s.id = p.store_id\n            WHERE pl.user_id = $1\n              AND ($2::timestamptz IS NULL OR (pl.created_at, pl.product_id) < ($2, $3::uuid))\n            ORDER BY pl.created_at DESC, pl.product_id DESC\n            LIMIT $4\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "price_amount",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 5,
+        "name": "is_active",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "liked_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 9,
+        "name": "store_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "image_url?",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "3c58c478e00381d9e13494e2097fe4028dbb5b818e6e14ff0f76836ec4420e0d"
+}

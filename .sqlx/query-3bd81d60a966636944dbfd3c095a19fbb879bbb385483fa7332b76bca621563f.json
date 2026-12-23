@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO carts (id, buyer_user_id, updated_at)\n            VALUES ($1, $2, now())\n            ON CONFLICT (buyer_user_id) DO UPDATE SET updated_at = now()\n            RETURNING id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "3bd81d60a966636944dbfd3c095a19fbb879bbb385483fa7332b76bca621563f"
+}

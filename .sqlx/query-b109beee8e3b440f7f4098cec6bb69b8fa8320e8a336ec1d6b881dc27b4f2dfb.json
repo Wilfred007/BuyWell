@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO service_quotes(id,service_id,store_id,vendor_user_id,customer_user_id,quoted_price,expires_at,created_at,updated_at) VALUES($1,$2,$3,$4,$5,150.1234,now()+interval '1 day',now(),now())",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b109beee8e3b440f7f4098cec6bb69b8fa8320e8a336ec1d6b881dc27b4f2dfb"
+}

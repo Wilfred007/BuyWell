@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO products (\n                store_id, product_name, price, category_id, status, description,\n                created_at, updated_at, needs_typesense_sync, approval_status\n            )\n            VALUES ($1, $2, $3::numeric, $4, 'Available', NULL, NOW(), NOW(), true, 'approved')\n            RETURNING id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Varchar",
+        "Numeric",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "2845de9286de2616a6ae7698110b784bca81c667b62f9fb856bf9f138c956bdb"
+}

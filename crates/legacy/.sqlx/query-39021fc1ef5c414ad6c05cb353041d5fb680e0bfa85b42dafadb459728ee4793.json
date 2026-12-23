@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COUNT(*) FROM store_reviews sr \n             JOIN keyword_stores ks ON sr.store_id = ks.store_id \n             WHERE ks.keyword_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "39021fc1ef5c414ad6c05cb353041d5fb680e0bfa85b42dafadb459728ee4793"
+}

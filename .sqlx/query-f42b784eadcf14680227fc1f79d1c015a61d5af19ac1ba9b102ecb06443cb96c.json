@@ -1,0 +1,119 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                id, store_id, caller_id, callee_id, intent_type, request_description,\n                urgency_level, is_one_time, location_type, frequency_type, position,\n                channel_id, status, created_at, expires_at, connected_at, updated_at\n            FROM call_queue_entries\n            WHERE store_id = $1 AND status = 'queued' AND expires_at > $2\n            ORDER BY position ASC\n            LIMIT 1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "caller_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "callee_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "intent_type",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "request_description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "urgency_level",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "is_one_time",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 8,
+        "name": "location_type",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "frequency_type",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "position",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 11,
+        "name": "channel_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 13,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 14,
+        "name": "expires_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 15,
+        "name": "connected_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 16,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "f42b784eadcf14680227fc1f79d1c015a61d5af19ac1ba9b102ecb06443cb96c"
+}

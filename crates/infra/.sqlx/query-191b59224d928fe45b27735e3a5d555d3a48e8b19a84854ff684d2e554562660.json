@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH workload AS (\n                SELECT\n                    stm.user_id,\n                    COALESCE(u.first_name || ' ' || u.last_name, u.first_name, 'Unknown') AS user_name,\n                    COALESCE(tms.is_online, false) AS is_online,\n                    COALESCE(tms.is_available_for_chats, true) AS is_available_for_chats,\n                    COALESCE((\n                        SELECT COUNT(*) FROM chat_assignments ca\n                        WHERE ca.assigned_to = stm.user_id AND ca.store_id = stm.store_id AND ca.status = 'active'\n                    ), 0) AS active_chat_count\n                FROM store_team_members stm\n                JOIN users u ON u.id = stm.user_id\n                LEFT JOIN team_member_status tms ON tms.store_id = stm.store_id AND tms.user_id = stm.user_id\n                WHERE stm.store_id = $1\n            )\n            SELECT\n                user_id AS \"user_id!\",\n                user_name AS \"user_name!\",\n                is_online AS \"is_online!\",\n                is_available_for_chats AS \"is_available_for_chats!\",\n                active_chat_count AS \"active_chat_count!\"\n            FROM workload\n            ORDER BY active_chat_count DESC\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_name!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "is_online!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 3,
+        "name": "is_available_for_chats!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "active_chat_count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "191b59224d928fe45b27735e3a5d555d3a48e8b19a84854ff684d2e554562660"
+}

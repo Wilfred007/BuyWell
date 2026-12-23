@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO cart_items(cart_id,product_id,quantity) VALUES($1,$2,3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3f0b112855a61be3d3f8f883b37e4f46dea90d6e6d4a2cad85f4e8389015217f"
+}

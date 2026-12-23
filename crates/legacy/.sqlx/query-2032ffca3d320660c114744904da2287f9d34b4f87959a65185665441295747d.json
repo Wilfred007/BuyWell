@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                s.id, s.store_id as \"store_id: OtherUuid\", s.service_name, s.category_id,\n                s.description, s.pricing_type, s.status, s.created_at, s.updated_at,\n                COALESCE(uc.name, 'Uncategorized') as \"category_name!\"\n            FROM services s\n            LEFT JOIN user_categories uc ON s.category_id = uc.id\n            WHERE s.store_id = $1\n            ORDER BY s.created_at DESC\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "store_id: OtherUuid",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "service_name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "category_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "pricing_type",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 6,
+        "name": "status",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 9,
+        "name": "category_name!",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "2032ffca3d320660c114744904da2287f9d34b4f87959a65185665441295747d"
+}

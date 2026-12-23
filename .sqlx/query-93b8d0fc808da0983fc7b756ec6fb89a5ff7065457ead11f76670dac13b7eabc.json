@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO products(id,store_id,name,price_amount,is_active) VALUES($1,$2,'Fabric',12.3456,true)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "93b8d0fc808da0983fc7b756ec6fb89a5ff7065457ead11f76670dac13b7eabc"
+}

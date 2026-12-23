@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT \n                COUNT(CASE WHEN rating >= 4.5 THEN 1 END) as five_star,\n                COUNT(CASE WHEN rating >= 3.5 AND rating < 4.5 THEN 1 END) as four_star,\n                COUNT(CASE WHEN rating >= 2.5 AND rating < 3.5 THEN 1 END) as three_star,\n                COUNT(CASE WHEN rating >= 1.5 AND rating < 2.5 THEN 1 END) as two_star,\n                COUNT(CASE WHEN rating < 1.5 THEN 1 END) as one_star\n            FROM store_reviews \n            WHERE store_id = $1\n              AND ($2::TEXT IS NULL OR review_type = $2)\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "five_star",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "four_star",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "three_star",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "two_star",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "one_star",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "a9b95a697310c2ce11a5197c9c29fcf64cc0a2841f4f2b7f2668296d4a3ba1ad"
+}

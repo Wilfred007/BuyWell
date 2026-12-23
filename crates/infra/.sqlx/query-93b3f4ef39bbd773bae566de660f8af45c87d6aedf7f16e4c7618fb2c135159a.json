@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO team_member_status (store_id, user_id, is_available_for_chats, updated_at)\n            VALUES ($1, $2, $3, NOW())\n            ON CONFLICT (store_id, user_id)\n            DO UPDATE SET is_available_for_chats = $3, updated_at = NOW()\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "93b3f4ef39bbd773bae566de660f8af45c87d6aedf7f16e4c7618fb2c135159a"
+}

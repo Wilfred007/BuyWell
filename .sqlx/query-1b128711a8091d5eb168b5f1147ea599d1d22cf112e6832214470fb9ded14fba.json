@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE contact_discovery_profiles\n            SET discoverable_by_phone = $2, contact_sync_enabled = $3, updated_at = now()\n            WHERE user_id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1b128711a8091d5eb168b5f1147ea599d1d22cf112e6832214470fb9ded14fba"
+}

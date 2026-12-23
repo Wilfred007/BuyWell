@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO product_complimentary_groups (product_id, group_id, min_selections, max_selections)\n                VALUES ($1, $2, $3, $4)\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2aa85f23f7dcd9e8b80d3cfec03b1b2969577a3d6efe806771c1761ba0ce3305"
+}

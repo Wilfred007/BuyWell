@@ -1,0 +1,93 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT p.id, p.store_id, s.name AS store_name, p.name, p.description,\n                   p.price_amount, p.is_active, p.created_at, s.latitude, s.longitude,\n                   (SELECT COUNT(*) FROM order_items oi JOIN orders o ON o.id = oi.order_id\n                    WHERE oi.product_id = p.id AND o.status = 'completed') AS \"purchase_count!\",\n                   COUNT(*) OVER() AS \"total!\"\n            FROM products p\n            JOIN stores s ON s.id = p.store_id\n            JOIN keyword_product_assignments kpa ON kpa.product_id = p.id\n            WHERE kpa.keyword_id = $1 AND p.is_active AND s.status = 'active'\n              AND ($4::NUMERIC IS NULL OR (s.latitude IS NOT NULL AND\n                   (6371 * 2 * asin(sqrt(\n                       power(sin(radians((s.latitude - $4)::DOUBLE PRECISION) / 2), 2) +\n                       cos(radians($4::DOUBLE PRECISION)) *\n                       cos(radians(s.latitude::DOUBLE PRECISION)) *\n                       power(sin(radians((s.longitude - $5)::DOUBLE PRECISION) / 2), 2)\n                   )))::NUMERIC <= $6::NUMERIC))\n            ORDER BY kpa.relevance_score DESC, p.created_at DESC\n            LIMIT $2 OFFSET $3\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "store_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "price_amount",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 6,
+        "name": "is_active",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "latitude",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 9,
+        "name": "longitude",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 10,
+        "name": "purchase_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 11,
+        "name": "total!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8",
+        "Int8",
+        "Numeric",
+        "Numeric",
+        "Numeric"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "b92a81733788ab11ca96451b6f08a1f7f95464c9ae79eb9d480a85d5a3daa4f0"
+}

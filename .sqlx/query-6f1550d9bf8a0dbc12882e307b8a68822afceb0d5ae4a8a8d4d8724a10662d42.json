@@ -1,0 +1,197 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                SELECT\n                    m.id,\n                    m.conversation_id,\n                    m.sender_id,\n                    m.message_kind,\n                    m.body,\n                    m.reply_to_message_id,\n                    m.forwarded_from_message_id,\n                    m.edited_at,\n                    m.deleted_at,\n                    m.created_at,\n                    a.media_id AS \"attachment_media_id?\",\n                    a.display_name AS \"attachment_display_name?\",\n                    a.audio_duration_ms AS \"attachment_audio_duration_ms?\",\n                a.caption AS \"attachment_caption?\",\n                a.width AS \"attachment_width?\",\n                a.height AS \"attachment_height?\",\n                a.waveform AS \"attachment_waveform?\",\n                    media.url AS \"media_url?\",\n                    media.content_type AS \"media_content_type?\",\n                    pr.id AS \"payment_request_id?\",\n                    pr.amount AS \"payment_request_amount?\",\n                    pr.currency AS \"payment_request_currency?\",\n                    pr.status AS \"payment_request_status?\",\n                    pr.note AS \"payment_request_note?\",\n                    transfer.ledger_transaction_id AS \"transfer_transaction_id?\",\n                    transfer.amount AS \"transfer_amount?\",\n                    transfer.currency AS \"transfer_currency?\",\n                    transfer.note AS \"transfer_note?\",\n                    receipt.delivered_at AS \"receipt_delivered_at?\",\n                    receipt.read_at AS \"receipt_read_at?\"\n                FROM messages m\n                LEFT JOIN message_attachments a ON a.message_id = m.id\n                LEFT JOIN media ON media.id = a.media_id\n                LEFT JOIN chat_payment_request_messages pr_link ON pr_link.message_id = m.id\n                LEFT JOIN payment_requests pr ON pr.id = pr_link.payment_request_id\n                LEFT JOIN chat_transfer_messages transfer ON transfer.message_id = m.id\n                LEFT JOIN message_receipts receipt ON receipt.message_id = m.id\n                WHERE m.conversation_id = $1\n                ORDER BY m.created_at DESC, m.id DESC\n                LIMIT $2\n                ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "conversation_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "sender_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "message_kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "body",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "reply_to_message_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 6,
+        "name": "forwarded_from_message_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 7,
+        "name": "edited_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "deleted_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 9,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 10,
+        "name": "attachment_media_id?",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 11,
+        "name": "attachment_display_name?",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 12,
+        "name": "attachment_audio_duration_ms?",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 13,
+        "name": "attachment_caption?",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 14,
+        "name": "attachment_width?",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 15,
+        "name": "attachment_height?",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 16,
+        "name": "attachment_waveform?",
+        "type_info": "Int2Array"
+      },
+      {
+        "ordinal": 17,
+        "name": "media_url?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 18,
+        "name": "media_content_type?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 19,
+        "name": "payment_request_id?",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 20,
+        "name": "payment_request_amount?",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 21,
+        "name": "payment_request_currency?",
+        "type_info": "Bpchar"
+      },
+      {
+        "ordinal": 22,
+        "name": "payment_request_status?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 23,
+        "name": "payment_request_note?",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 24,
+        "name": "transfer_transaction_id?",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 25,
+        "name": "transfer_amount?",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 26,
+        "name": "transfer_currency?",
+        "type_info": "Bpchar"
+      },
+      {
+        "ordinal": 27,
+        "name": "transfer_note?",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 28,
+        "name": "receipt_delivered_at?",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 29,
+        "name": "receipt_read_at?",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "6f1550d9bf8a0dbc12882e307b8a68822afceb0d5ae4a8a8d4d8724a10662d42"
+}

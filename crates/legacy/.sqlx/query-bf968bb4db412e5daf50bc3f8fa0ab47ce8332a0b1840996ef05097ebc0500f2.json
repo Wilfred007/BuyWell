@@ -1,0 +1,164 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE call_queue\n            SET callee_id = $1, channel_id = $2, status = 'connecting', updated_at = NOW()\n            WHERE id = $3 AND status = 'queued'\n            RETURNING id, store_id, caller_id, callee_id, \n                      intent_type as \"intent_type: _\", request_description, \n                      urgency_level as \"urgency_level: _\", is_one_time, \n                      location_type as \"location_type: _\", frequency_type as \"frequency_type: _\",\n                      queue_position, channel_id, status, created_at, expires_at, connected_at, updated_at\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "caller_id",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "callee_id",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 4,
+        "name": "intent_type: _",
+        "type_info": {
+          "Custom": {
+            "name": "call_intent_type",
+            "kind": {
+              "Enum": [
+                "browsing_inquiry",
+                "ready_to_buy",
+                "enquiry"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "request_description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "urgency_level: _",
+        "type_info": {
+          "Custom": {
+            "name": "call_urgency_level",
+            "kind": {
+              "Enum": [
+                "very_urgent",
+                "somewhat_urgent",
+                "not_urgent"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "is_one_time",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 8,
+        "name": "location_type: _",
+        "type_info": {
+          "Custom": {
+            "name": "call_location_type",
+            "kind": {
+              "Enum": [
+                "home",
+                "office",
+                "other"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "frequency_type: _",
+        "type_info": {
+          "Custom": {
+            "name": "call_frequency_type",
+            "kind": {
+              "Enum": [
+                "once",
+                "occasionally",
+                "very_often"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "queue_position",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 11,
+        "name": "channel_id",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 12,
+        "name": "status",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 13,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 14,
+        "name": "expires_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 15,
+        "name": "connected_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 16,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "Varchar",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "bf968bb4db412e5daf50bc3f8fa0ab47ce8332a0b1840996ef05097ebc0500f2"
+}

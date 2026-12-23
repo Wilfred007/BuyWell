@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO outbox (id, kind, payload, status, next_attempt_at, created_at)\n        VALUES ($1, $2, $3::text::jsonb, 'pending'::outbox_status, $4, $4)\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "69517433d862cb6fb880768582ea1ebb18b10a70dba2a258eaabf9154fc29a09"
+}

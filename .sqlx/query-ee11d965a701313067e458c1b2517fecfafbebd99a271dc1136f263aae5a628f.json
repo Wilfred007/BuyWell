@@ -1,0 +1,78 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE chat_requests r\n            SET status = 'assigned', assigned_store_id = $2, updated_at = $3\n            WHERE r.id = $1\n              AND r.status = 'pending'\n              AND r.expires_at > $3\n              AND EXISTS (\n                  SELECT 1 FROM chat_request_targets t\n                  WHERE t.request_id = r.id AND t.store_id = $2 AND t.response_status = 'pending'\n              )\n            RETURNING id, user_id, keyword_id, category_id, status, assigned_store_id,\n                conversation_id, expires_at, created_at, updated_at\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "keyword_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "category_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "assigned_store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 6,
+        "name": "conversation_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 7,
+        "name": "expires_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 9,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "ee11d965a701313067e458c1b2517fecfafbebd99a271dc1136f263aae5a628f"
+}

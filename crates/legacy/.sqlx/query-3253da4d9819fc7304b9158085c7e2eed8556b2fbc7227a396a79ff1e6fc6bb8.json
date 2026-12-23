@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                SELECT product_id, image_id, display_order\n                FROM product_images\n                WHERE product_id = ANY($1)\n                ORDER BY product_id, display_order\n                ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "product_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "image_id",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "display_order",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4Array"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "3253da4d9819fc7304b9158085c7e2eed8556b2fbc7227a396a79ff1e6fc6bb8"
+}

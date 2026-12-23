@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT id, payload::text AS \"payload!\", attempts\n            FROM outbox\n            WHERE status = 'pending'::outbox_status\n              AND kind = $1\n              AND next_attempt_at <= $2\n            ORDER BY next_attempt_at\n            LIMIT $3\n            FOR UPDATE SKIP LOCKED\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "payload!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "attempts",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      false
+    ]
+  },
+  "hash": "f3ab18c5630d0e92a5db5671f446a700650801b4487503749ee01770a9b0ec4f"
+}

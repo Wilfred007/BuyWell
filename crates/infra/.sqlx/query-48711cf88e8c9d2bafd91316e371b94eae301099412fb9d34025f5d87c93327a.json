@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO notification_preferences (\n                user_id, order_status_updates, promotional_offers, product_alerts,\n                post_activities, chat_messages, wallet_transactions\n            )\n            VALUES ($1, $2, $3, $4, $5, $6, $7)\n            ON CONFLICT (user_id) DO UPDATE SET\n                order_status_updates = EXCLUDED.order_status_updates,\n                promotional_offers = EXCLUDED.promotional_offers,\n                product_alerts = EXCLUDED.product_alerts,\n                post_activities = EXCLUDED.post_activities,\n                chat_messages = EXCLUDED.chat_messages,\n                wallet_transactions = EXCLUDED.wallet_transactions,\n                updated_at = now()\n            RETURNING order_status_updates, promotional_offers, product_alerts,\n                      post_activities, chat_messages, wallet_transactions\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "order_status_updates",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 1,
+        "name": "promotional_offers",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 2,
+        "name": "product_alerts",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 3,
+        "name": "post_activities",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "chat_messages",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 5,
+        "name": "wallet_transactions",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "48711cf88e8c9d2bafd91316e371b94eae301099412fb9d34025f5d87c93327a"
+}

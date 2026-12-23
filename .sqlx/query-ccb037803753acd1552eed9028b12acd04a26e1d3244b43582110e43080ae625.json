@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO ledger_balance_snapshots (account_id, balance, last_entry_seq)\n            VALUES ($1, 0, 0)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ccb037803753acd1552eed9028b12acd04a26e1d3244b43582110e43080ae625"
+}

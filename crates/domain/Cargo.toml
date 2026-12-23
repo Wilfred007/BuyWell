@@ -1,0 +1,38 @@
+[package]
+name = "kudicall-domain"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+# Exposes `wallet::test_support::InMemoryLedger` to other crates' tests (P7-01).
+# Off by default, so nothing under it reaches a release build. `app`'s money
+# use-case tests opt in via `kudicall-domain = { features = ["test-support"] }`
+# in their dev-dependencies.
+test-support = []
+
+[dependencies]
+kudicall-common = { path = "../common" }
+async-trait = { workspace = true }
+chrono = { workspace = true }
+thiserror = { workspace = true }
+sha2 = { workspace = true }
+# `calls::entity::VendorQueueAttempt` snapshots `rating_score`/`distance_km`/
+# `response_rate` at ranking time — ranking-transparency figures, not money,
+# but still never an `f64`. This is the same workspace-pinned crate `Money`
+# already builds on in `common`; not a new third party.
+rust_decimal = { workspace = true }
+# `calls::entity::RoutingSession::batch_id` is the client-facing snapshot id
+# (`routing_sessions.batch_id`), a plain UUID rather than a typed common id.
+# Already a workspace dependency (used the same way in `app`); not I/O.
+uuid = { workspace = true }
+
+# domain must never depend on sqlx, actix-*, reqwest, or redis. I/O belongs
+# behind ports (traits) implemented in `infra`. This boundary
+# is enforced by cargo-deny.
+
+[dev-dependencies]
+proptest = { workspace = true }
+# Tests only, for `#[tokio::test]` on the realtime port trait-object tests.
+# The workspace pin already enables the `macros`/`rt` features this needs.
+tokio = { workspace = true }

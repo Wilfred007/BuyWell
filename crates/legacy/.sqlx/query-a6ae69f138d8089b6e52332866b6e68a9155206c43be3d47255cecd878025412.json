@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO store_labels (store_id, label_id, assignment_type, assigned_by, is_active)\n                VALUES ($1, $2, $3, $4, true)\n                ON CONFLICT (store_id, label_id) \n                DO UPDATE SET \n                    assignment_type = $3,\n                    assigned_by = $4,\n                    is_active = true,\n                    assigned_at = NOW(),\n                    updated_at = NOW()\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Varchar",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a6ae69f138d8089b6e52332866b6e68a9155206c43be3d47255cecd878025412"
+}

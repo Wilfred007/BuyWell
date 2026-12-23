@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT COUNT(*) \n            FROM otp_usage_logs \n            WHERE action = 'failed_attempt' \n            AND created_at >= NOW() - INTERVAL '1 day' * $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Float8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "313e0b7ee9a78fbe37d2354119bc3a9d1aba4ac90518f5d0070253025728c3ee"
+}

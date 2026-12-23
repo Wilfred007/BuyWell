@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO products(id,store_id,name,description,price_amount) VALUES($1,$2,'Canonical Chair','Catalog description',1250.2500)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5e4f6b2c0bb84141f4b7ad462041979b5382c0e4946be1c14aa32d17306bbcff"
+}

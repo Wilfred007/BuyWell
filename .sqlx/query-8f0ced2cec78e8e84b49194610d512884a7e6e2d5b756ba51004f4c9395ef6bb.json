@@ -1,0 +1,42 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH candidates AS (\n                SELECT s.id,\n                  CASE\n                    WHEN $1 = 'trending' THEN COUNT(DISTINCT o.id)::NUMERIC\n                    WHEN $1 = 'fast_selling' THEN COUNT(oi.id)::NUMERIC\n                    WHEN $1 = 'spotlight' THEN COALESCE(AVG(sr.rating), 0)::NUMERIC\n                    WHEN $1 IN ('personalized', 'buy_again') THEN COUNT(DISTINCT o.id)::NUMERIC\n                    WHEN $1 = 'new_arrivals' THEN COUNT(DISTINCT p.id)::NUMERIC\n                    WHEN $1 = 'nearby' THEN -(\n                       6371 * 2 * asin(sqrt(\n                         power(sin(radians((s.latitude - $5)::DOUBLE PRECISION) / 2), 2) +\n                         cos(radians($5::DOUBLE PRECISION)) *\n                         cos(radians(s.latitude::DOUBLE PRECISION)) *\n                         power(sin(radians((s.longitude - $6)::DOUBLE PRECISION) / 2), 2)\n                       )))::NUMERIC\n                    ELSE 0::NUMERIC\n                  END AS score\n                FROM stores s\n                LEFT JOIN products p ON p.store_id = s.id AND p.is_active\n                LEFT JOIN order_items oi ON oi.product_id = p.id\n                LEFT JOIN orders o ON o.id = oi.order_id AND o.status = 'completed'\n                LEFT JOIN store_reviews sr ON sr.store_id = s.id\n                WHERE s.status = 'active'\n                  AND $1 <> 'flash_sales'\n                  AND ($5::NUMERIC IS NULL OR (s.latitude IS NOT NULL AND s.longitude IS NOT NULL\n                       AND (6371 * 2 * asin(sqrt(\n                         power(sin(radians((s.latitude - $5)::DOUBLE PRECISION) / 2), 2) +\n                         cos(radians($5::DOUBLE PRECISION)) *\n                         cos(radians(s.latitude::DOUBLE PRECISION)) *\n                         power(sin(radians((s.longitude - $6)::DOUBLE PRECISION) / 2), 2)\n                       )))::NUMERIC <= $7::NUMERIC))\n                  AND ($1 <> 'labels' OR NOT EXISTS (\n                        SELECT 1 FROM unnest($2::TEXT[]) wanted(label)\n                        WHERE NOT EXISTS (\n                          SELECT 1 FROM keyword_store_assignments ksa\n                          JOIN keywords k ON k.id = ksa.keyword_id AND k.is_active\n                          WHERE ksa.store_id = s.id AND lower(k.name) = lower(wanted.label))))\n                  AND ($1 <> 'under_price' OR EXISTS (SELECT 1 FROM products px\n                        WHERE px.store_id = s.id AND px.is_active)\n                       AND (SELECT AVG(px.price_amount) FROM products px\n                            WHERE px.store_id = s.id AND px.is_active) <= $3)\n                  AND ($1 <> 'new_arrivals' OR EXISTS (SELECT 1 FROM products px\n                        WHERE px.store_id = s.id AND px.is_active\n                          AND px.created_at >= now() - interval '30 days'))\n                  AND ($1 NOT IN ('trending', 'fast_selling') OR EXISTS (\n                        SELECT 1 FROM orders ox WHERE ox.store_id = s.id\n                          AND ox.status = 'completed' AND ox.created_at >= now() - interval '30 days'))\n                  AND ($1 <> 'fast_selling' OR (SELECT COUNT(*) FROM order_items oix\n                        JOIN orders ox ON ox.id = oix.order_id\n                        WHERE ox.store_id = s.id AND ox.status = 'completed'\n                          AND ox.created_at >= now() - interval '30 days') > 5)\n                  AND ($1 <> 'spotlight' OR EXISTS (SELECT 1 FROM store_reviews srx\n                        WHERE srx.store_id = s.id))\n                  AND ($1 <> 'personalized' OR\n                       EXISTS (SELECT 1 FROM orders ox WHERE ox.store_id = s.id\n                               AND ox.buyer_user_id = $4 AND ox.status = 'completed') OR\n                       EXISTS (SELECT 1 FROM keyword_store_assignments ksa\n                               JOIN keyword_favourites kf ON kf.keyword_id = ksa.keyword_id\n                               WHERE ksa.store_id = s.id AND kf.user_id = $4))\n                  AND ($1 <> 'buy_again' OR EXISTS (SELECT 1 FROM orders ox\n                       WHERE ox.store_id = s.id AND ox.buyer_user_id = $4\n                         AND ox.status = 'completed'))\n                GROUP BY s.id\n            )\n            SELECT id, score, COUNT(*) OVER() AS \"total!\"\n            FROM candidates\n            ORDER BY score DESC, id\n            LIMIT $8 OFFSET $9\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "score",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 2,
+        "name": "total!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray",
+        "Numeric",
+        "Uuid",
+        "Numeric",
+        "Numeric",
+        "Numeric",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "8f0ced2cec78e8e84b49194610d512884a7e6e2d5b756ba51004f4c9395ef6bb"
+}

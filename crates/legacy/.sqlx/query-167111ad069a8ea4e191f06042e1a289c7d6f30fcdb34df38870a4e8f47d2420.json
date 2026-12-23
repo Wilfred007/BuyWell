@@ -1,0 +1,156 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT id, caller_id, callee_id, call_type, channel_id, token, status, store_id, \n                   intent_type as \"intent_type: _\", request_description, urgency_level as \"urgency_level: _\", \n                   is_one_time, location_type as \"location_type: _\", frequency_type as \"frequency_type: _\", \n                   questionnaire_confirmed, created_at\n            FROM calls WHERE channel_id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "caller_id",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "callee_id",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "call_type",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 4,
+        "name": "channel_id",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 5,
+        "name": "token",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 6,
+        "name": "status",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 7,
+        "name": "store_id",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 8,
+        "name": "intent_type: _",
+        "type_info": {
+          "Custom": {
+            "name": "call_intent_type",
+            "kind": {
+              "Enum": [
+                "browsing_inquiry",
+                "ready_to_buy",
+                "enquiry"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "request_description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "urgency_level: _",
+        "type_info": {
+          "Custom": {
+            "name": "call_urgency_level",
+            "kind": {
+              "Enum": [
+                "very_urgent",
+                "somewhat_urgent",
+                "not_urgent"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "is_one_time",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 12,
+        "name": "location_type: _",
+        "type_info": {
+          "Custom": {
+            "name": "call_location_type",
+            "kind": {
+              "Enum": [
+                "home",
+                "office",
+                "other"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "frequency_type: _",
+        "type_info": {
+          "Custom": {
+            "name": "call_frequency_type",
+            "kind": {
+              "Enum": [
+                "once",
+                "occasionally",
+                "very_often"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "questionnaire_confirmed",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 15,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "167111ad069a8ea4e191f06042e1a289c7d6f30fcdb34df38870a4e8f47d2420"
+}

@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE user_categories\n            SET name = $3, description = $4, icon_media_id = $5, updated_at = $6\n            WHERE user_id = $1 AND id = $2\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f4cc2a8f5c6be749b811495dd197de25eb1402d97134a75a0d6c822dbd7cc075"
+}

@@ -1,0 +1,28 @@
+# Prometheus Operator CRD (monitoring.coreos.com/v1) — inert if the Operator
+# isn't installed in-cluster; nothing else in this directory depends on it.
+# Scrapes service.yaml's "http" port at /metrics, which
+# crates/server/src/http.rs::build_metrics wires up via actix-web-prom.
+#
+# Only two metric families exist behind that endpoint today:
+# kudicall_http_requests_total and kudicall_http_requests_duration_seconds
+# (both labeled endpoint/method/status — see build_metrics's doc comment).
+# The "ledger health" metrics (outbox depth/age, reconciliation drift, payout
+# success rate, ledger imbalance count, negative-balance count) do not exist
+# yet — they're O4/reconciliation work (P9-01..06, not started) — so this
+# ServiceMonitor and the dashboard it feeds can only ever show what's
+# genuinely there. See grafana-dashboard-kudicall-server.json's second row.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: kudicall-server
+  labels:
+    app.kubernetes.io/name: kudicall-server
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kudicall-server
+      app.kubernetes.io/component: server
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s

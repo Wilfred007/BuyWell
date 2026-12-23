@@ -1,0 +1,126 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT \n                s.id,\n                s.name,\n                s.description,\n                s.logo_image_id,\n                s.banner_image_id,\n                s.contact_email,\n                s.store_type::text as store_type,\n                s.location,\n                s.address,\n                s.latitude,\n                s.longitude,\n                s.status,\n                s.master_store_id,\n                s.store_hierarchy_type::text as store_hierarchy_type,\n                s.cloned_profile_fields,\n                s.suspension_reason,\n                s.created_at,\n                s.owner_id\n            FROM stores s\n            INNER JOIN category_public_stores cps ON s.id = cps.store_id\n            WHERE cps.category_id = $1\n            ORDER BY s.name\n            LIMIT $2 OFFSET $3\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "logo_image_id",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 4,
+        "name": "banner_image_id",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 5,
+        "name": "contact_email",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 6,
+        "name": "store_type",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "location",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 8,
+        "name": "address",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "latitude",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 10,
+        "name": "longitude",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 11,
+        "name": "status",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 12,
+        "name": "master_store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 13,
+        "name": "store_hierarchy_type",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 14,
+        "name": "cloned_profile_fields",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 15,
+        "name": "suspension_reason",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 16,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 17,
+        "name": "owner_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      null,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      null,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "d190f74663b54ba98046be64f9f7fd07f75396115d31c0c4bda26a19a79c7423"
+}

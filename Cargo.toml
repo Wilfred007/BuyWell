@@ -1,0 +1,150 @@
+[workspace]
+resolver = "2"
+members = ["crates/*", "xtask"]
+# `crates/legacy` is deliberately NOT a workspace member; it is its own workspace
+# root (see its Cargo.toml). Cargo unifies features across a workspace, and the
+# legacy crate enables sqlx's `bigdecimal` feature for its own 590 `query!`
+# macros. sqlx lists `BigDecimal` before `Decimal` in the type table its macros
+# consult for `NUMERIC`, so whenever both features are on, `infra`'s money
+# queries resolve to `BigDecimal` and stop compiling — the workspace cannot hold
+# both decimal representations at once, which is the concrete form of the
+# one-decimal-crate rule. The split ends when the legacy crate does (Phase 16).
+exclude = ["crates/legacy"]
+
+[workspace.dependencies]
+# Shared dependency versions for the new crates (common, domain, app, infra,
+# api, server) are declared here as those crates are added, and members opt in
+# with `{ workspace = true }`. The legacy crate keeps its own [dependencies]
+# until it is dismantled.
+#
+# Versions match what the legacy crate already resolves (see Cargo.lock) so the
+# workspace does not carry two copies of the same major. `rust_decimal` is the
+# one and only decimal crate; `bigdecimal` must never return.
+# `macros` re-exports the `dec!` literal macro (rust_decimal::dec!) for readable
+# money literals in tests — the macro half of the same crate, not a second one.
+rust_decimal = { version = "1.39", features = ["macros"] }
+serde = { version = "1.0.219", features = ["derive"] }
+thiserror = "1.0.69"
+chrono = { version = "0.4.41", default-features = false, features = ["clock", "std"] }
+# `v5` derives a deterministic identifier from a name — used to turn a payment
+# provider's reference into the same idempotency key on every redelivery, so the
+# ledger's unique index catches a double credit on its own (two independent
+# guards, not one).
+uuid = { version = "1", features = ["v4", "v5", "serde"] }
+# Optional in `common`, behind its `sqlx` feature (off by default) so the id
+# newtypes can derive `sqlx::Type` for infra without pulling sqlx into domain.
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls", "macros", "postgres", "uuid"] }
+# Scrubs secret bytes from memory on drop so a JWT/provider key does not linger
+# in a freed page, core dump, or swap. RustCrypto crate, tiny,
+# no extra async runtime. `derive` enables the ZeroizeOnDrop macro; `alloc`
+# enables the `String` impl.
+zeroize = { version = "1", features = ["derive", "alloc"] }
+
+# API + server framework. `api` uses actix
+# (via re-exported extractor/response types), utoipa, and validator; `server`
+# additionally serves Swagger UI, builds the pool, and initialises tracing.
+actix-web = "4.14"
+validator = { version = "0.19", features = ["derive"] }
+utoipa = { version = "5", features = ["actix_extras"] }
+utoipa-swagger-ui = { version = "9", features = ["actix-web"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+# P9-08: HTTP-level metrics now (request count/duration/in-flight); O4 (Lane
+# O) registers the ledger/outbox gauges into the same `PrometheusMetrics`
+# registry once those subsystems exist. actix-web-prom pins its own
+# compatible prometheus version.
+actix-web-prom = "0.10"
+prometheus = "0.14"
+# P9-09. Only when SENTRY_DSN is set; otherwise init() is skipped entirely
+# (no secret, no default). default-features off: sentry's
+# `transport`/`reqwest` features pull reqwest 0.13, a second major version
+# alongside our own reqwest 0.12 (no duplicate transitive
+# deps). `ureq` is sentry's small synchronous alternative transport, paired
+# with `rustls` (not `native-tls`) to match the TLS stack used everywhere
+# else in this workspace.
+sentry = { version = "0.49", default-features = false, features = ["backtrace", "contexts", "debug-images", "panic", "release-health", "ureq", "rustls"] }
+sentry-actix = "0.49"
+
+# Object-safe async traits for domain ports.
+async-trait = "0.1"
+# Opaque error wrapper — app's ProviderUnavailable source and infra's outer edge.
+anyhow = "1"
+# The async runtime (already pulled by actix/sqlx). Used directly only by test
+# executors and the server binary.
+tokio = { version = "1", features = ["macros", "rt"] }
+
+# infra adapter deps (identity slice). Versions pinned to the majors already in
+# Cargo.lock so the workspace carries no second copy.
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+jsonwebtoken = "8"
+hmac = "0.12"
+sha2 = "0.10"
+rand = "0.8"
+# Decodes FIREBASE_SERVICE_ACCOUNT_JSON_BASE64 (notification slice). Same 0.22
+# major already resolved in Cargo.lock — no second copy.
+base64 = "0.22"
+# Admin password hashing. Same 0.5 major the
+# legacy crate already resolves — no second copy. RustCrypto, no async runtime.
+argon2 = "0.5.3"
+# LiveKit room/token/SIP adapter (calls slice, unit U-C). Same 0.2 major
+# already running in production via the legacy crate — no second copy, no
+# hand-rolled protocol guessing.
+livekit-api = "0.2.0"
+livekit-protocol = "0.2.0"
+# Test-only: encodes a minimal protobuf response body for wiremock in the
+# LiveKit adapter's tests. Already resolved transitively at 0.11.9 via
+# livekit-protocol — promotes it to a direct dev-dependency, no second copy.
+prost = "0.11.9"
+
+# Phase 13 sub-step C: the realtime WS layer's cross-replica fanout.
+# `tokio-comp` matches the tokio runtime already used everywhere else;
+# `connection-manager` auto-reconnects the publish side on a dropped
+# connection (the subscribe side uses `redis::aio::PubSub` directly, which
+# redis-rs does not wrap in the connection manager, so the subscriber adapter
+# reconnects manually on stream-end — see `infra::redis::realtime`).
+redis = { version = "1", features = ["tokio-comp", "connection-manager"] }
+# `StreamExt::next()` for reading `PubSub::on_message()`'s stream. Already a
+# transitive dependency (0.3.31, pulled in by `redis` itself and others) —
+# this promotes it to a direct one-purpose dependency, not a new crate in
+# the tree.
+futures-util = "0.3"
+# Phase 13 sub-step D: the actix-ws transport itself
+# (`crates/api/src/ws/session.rs`) and the local per-replica registry
+# (`crates/api/src/ws/registry.rs`, `DashMap<UserId, Vec<(ConnectionId,
+# Session)>>`), both named explicitly in the spec's architecture section.
+actix-ws = "0.4"
+dashmap = "6"
+
+# Media slice (P15-06): Cloudflare R2 (S3-compatible) object storage. Version
+# pinned to what legacy already resolves in Cargo.lock — no second copy
+# enters the tree. `aws-config` (the "load credentials/region from the
+# environment" helper) is deliberately NOT a dependency here: every S3 client
+# in the new stack is built by hand from static R2 credentials
+# (`aws_sdk_s3::config::Config::builder().credentials_provider(Credentials::new(...))`
+# in `crates/infra/src/cloudflare/media.rs` and `crates/server/src/wiring/mod.rs`),
+# never `aws_config::load_from_env()`. Depending on it anyway pulled its
+# `sso`-feature default — `aws-sdk-sso`, `aws-sdk-ssooidc`, `aws-sdk-sts`, plus
+# their own transitive deps — for credential-discovery machinery nothing here
+# calls (P17-04). `default-features = false` on `aws-sdk-s3` drops that SDK's
+# own `sigv4a` default too: SigV4A is AWS's multi-region-signing variant, only
+# relevant with multiple S3 Multi-Region Access Points, and R2 is a single
+# endpoint speaking plain SigV4. `rustls`/`default-https-client`/`rt-tokio`
+# are kept — TLS, the actual HTTP client, and the tokio hookup actix already
+# runs on are all genuinely used.
+aws-sdk-s3 = { version = "1.17", default-features = false, features = [
+  "behavior-version-latest",
+  "rustls",
+  "default-https-client",
+  "rt-tokio",
+] }
+
+# Dev-only.
+# `raw_value` lets a request body carry a pre-rendered JSON number, which is how
+# a money amount reaches a provider without passing through an f64 on the way
+#. Nothing else in the workspace needs it, and it costs nothing
+# to the crates that do not use it.
+serde_json = { version = "1.0.140", features = ["raw_value"] }
+# Test-only HTTP mock for provider adapters (never hit a real sandbox, §10).
+wiremock = "0.6"
+# Property testing is mandated for money and ledger logic.
+proptest = "1"

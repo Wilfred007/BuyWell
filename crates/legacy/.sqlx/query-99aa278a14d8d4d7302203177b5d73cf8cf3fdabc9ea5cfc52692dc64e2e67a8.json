@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT seg.group_id, g.name\n            FROM service_extras_groups seg\n            JOIN groups g ON seg.group_id = g.id\n            WHERE seg.service_id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "group_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "99aa278a14d8d4d7302203177b5d73cf8cf3fdabc9ea5cfc52692dc64e2e67a8"
+}

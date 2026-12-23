@@ -1,0 +1,106 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT \n                s.id, s.store_id, s.service_name, s.category_id, s.description,\n                s.pricing_type, s.status, s.base_price, s.min_price, s.max_price,\n                s.created_at, s.updated_at,\n                uc.name as category_name,\n                COALESCE(st.name, 'Unknown Store') AS \"store_name!: String\",\n                st.logo_image_id AS store_logo_image_id\n            FROM services s\n            LEFT JOIN user_categories uc ON s.category_id = uc.id\n            LEFT JOIN stores st ON s.store_id = st.id\n            WHERE s.id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "service_name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "category_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "pricing_type",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 6,
+        "name": "status",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 7,
+        "name": "base_price",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 8,
+        "name": "min_price",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 9,
+        "name": "max_price",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 10,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 11,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 12,
+        "name": "category_name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 13,
+        "name": "store_name!: String",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 14,
+        "name": "store_logo_image_id",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      null,
+      true
+    ]
+  },
+  "hash": "70230d4cdbe8d0e01268f57f6cb68496088a4a11a3223b13f992f76cda7e44fb"
+}

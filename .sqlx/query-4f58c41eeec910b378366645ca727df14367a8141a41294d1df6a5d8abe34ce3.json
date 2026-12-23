@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO store_categories (id, name) VALUES ($1, 'Test category')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4f58c41eeec910b378366645ca727df14367a8141a41294d1df6a5d8abe34ce3"
+}

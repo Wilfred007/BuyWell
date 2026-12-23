@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                    UPDATE call_queue_entries\n                    SET status = 'connected', connected_at = $2, updated_at = $2\n                    WHERE id = $1\n                    ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a58bb7a013b32f2df7a58fba73fd77f1247840e9375abdd1e1980594ad1735f9"
+}

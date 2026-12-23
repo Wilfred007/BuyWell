@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO store_labels (store_id, label_id, assignment_type, assigned_by, is_active)\n                VALUES ($1, $2, $3, $4, true)\n                ON CONFLICT (store_id, label_id) \n                DO UPDATE SET \n                    assignment_type = CASE \n                        WHEN store_labels.assignment_type = 'manual' THEN 'manual'\n                        ELSE $3\n                    END,\n                    assigned_by = CASE \n                        WHEN store_labels.assignment_type = 'manual' THEN store_labels.assigned_by\n                        ELSE $4\n                    END,\n                    is_active = true,\n                    assigned_at = COALESCE(store_labels.assigned_at, NOW()),\n                    updated_at = NOW()\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Varchar",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ecaf9497cb8cf07d3d7bf000aa1d64ee7f226652eebf91a822fffd4cf25be571"
+}

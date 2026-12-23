@@ -1,0 +1,90 @@
+# Non-secret configuration for kudicall-server (crates/server/src/config/mod.rs).
+#
+# Every key here is a `Config` field with no default (required) or a default
+# the code already applies (documented inline) — nothing here is sensitive on
+# its own. Secrets live in secret.example.yaml's real counterpart, never here.
+#
+# Keep this file's keys in sync with `Config::build` — a key this ConfigMap
+# is missing that `Config` requires with no default fails the pod at boot
+#, which is the correct
+# failure mode, but it costs a rollout cycle to discover. Cross-check against
+# `crates/server/src/config/mod.rs` and `.env.example` before editing.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kudicall-server-config
+data:
+  # --- Which of the three environments this deployment is (P17-12;
+  # artifacts/KUDICALL_BACKEND_ARCHITECTURE_REFERENCE.md §8.6). Governs the
+  # boot-time assertion in Config::build: a PAYSTACK_SECRET_KEY starting
+  # `sk_live_` is refused unless this is exactly "production". This manifest
+  # set is written as a single (production-shaped) deployment — a real
+  # staging deployment is its own copy of this ConfigMap with this value set
+  # to "staging" and secret.example.yaml's Paystack/Monnify keys replaced
+  # with sandbox credentials (owner-supplied, see k8s/README.md), never a
+  # kustomize overlay layered on top of this one (not built; see README) ---
+  ENVIRONMENT: "REPLACE_WITH_production_OR_staging"
+
+  # --- Server bind (Config defaults: 0.0.0.0 / 8080 — set explicitly for
+  # operational visibility rather than relying on the code default) ---
+  SERVER_HOST: "0.0.0.0"
+  SERVER_PORT: "8080"
+
+  # --- Database pool (Config default: 10) ---
+  DATABASE_MAX_CONNECTIONS: "10"
+
+  # --- Termii SMS (Config defaults for base URL / sender id) ---
+  TERMII_BASE_URL: "https://api.ng.termii.com"
+  TERMII_SENDER_ID: "N-Alert"
+  TERMII_CHANNEL: "dnd"
+  # Required, no default — selects the sender/template for the admin
+  # second-factor email OTP.
+  TERMII_EMAIL_CONFIG_ID: "REPLACE_WITH_TERMII_EMAIL_CONFIG_ID"
+
+  # --- Admin bootstrap (email is not secret; the password is — see Secret) ---
+  ADMIN_EMAIL: "REPLACE_WITH_ADMIN_EMAIL"
+  ADMIN_LOCKOUT_THRESHOLD: "5"
+  ADMIN_LOCKOUT_COOLDOWN_MINUTES: "15"
+  ADMIN_OTP_EXPIRY_MINUTES: "10"
+  ADMIN_OTP_MAX_ATTEMPTS: "5"
+
+  # --- Session / OTP policy ---
+  ACCESS_TOKEN_TTL_MINUTES: "15"
+  REFRESH_TOKEN_TTL_DAYS: "30"
+  SESSION_ABSOLUTE_TTL_DAYS: "90"
+  OTP_EXPIRY_MINUTES: "5"
+  OTP_MAX_ATTEMPTS: "5"
+  OTP_RESEND_COOLDOWN_SECS: "60"
+  OTP_RESEND_CAP_PER_HOUR: "5"
+
+  # --- Paystack (base URL defaults to production; callback does not — it's
+  # a deep link back into the app and differs per environment) ---
+  PAYSTACK_BASE_URL: "https://api.paystack.co"
+  PAYSTACK_CALLBACK_URL: "REPLACE_WITH_PAYSTACK_CALLBACK_URL"
+
+  # --- Monnify outbound payouts (P7-12; base URL defaults to *sandbox*,
+  # matching the legacy config — an explicit override is required to reach
+  # production) ---
+  MONNIFY_BASE_URL: "https://sandbox.monnify.com"
+  # The disbursement wallet payouts are funded from. Required, no default.
+  MONNIFY_SOURCE_ACCOUNT: "REPLACE_WITH_MONNIFY_SOURCE_ACCOUNT"
+
+  # --- Outbox worker (Config defaults; P7-12) ---
+  OUTBOX_BATCH_SIZE: "20"
+  OUTBOX_POLL_INTERVAL_SECS: "15"
+  OUTBOX_BACKOFF_BASE_SECS: "10"
+  OUTBOX_BACKOFF_MAX_SECS: "300"
+  OUTBOX_BACKOFF_MAX_ATTEMPTS: "8"
+
+  # --- Cloudflare Images / R2 (account/bucket identifiers, not credentials) ---
+  CLOUDFLARE_IMAGES_ACCOUNT_ID: "REPLACE_WITH_CLOUDFLARE_IMAGES_ACCOUNT_ID"
+  CLOUDFLARE_IMAGES_DELIVERY_URL: "REPLACE_WITH_CLOUDFLARE_IMAGES_DELIVERY_URL"
+  R2_ENDPOINT: "REPLACE_WITH_R2_ENDPOINT"
+  R2_BUCKET_NAME: "REPLACE_WITH_R2_BUCKET_NAME"
+  R2_PUBLIC_URL: "REPLACE_WITH_R2_PUBLIC_URL"
+
+  # Machine-parseable JSON logs (main.rs). `tracing_subscriber::EnvFilter`
+  # syntax — a malformed directive here silently drops to a broad default
+  # rather than failing to boot, so verify what's actually emitted after
+  # changing this, don't assume the string parsed as intended.
+  RUST_LOG: "info"

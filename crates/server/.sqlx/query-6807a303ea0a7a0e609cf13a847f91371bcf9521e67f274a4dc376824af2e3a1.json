@@ -1,0 +1,120 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT id, kind AS \"kind: DbTransactionKind\", status AS \"status: DbTransactionStatus\",\n                   currency, idempotency_key, initiated_by,\n                   initiated_via AS \"initiated_via: DbInitiatedVia\", reverses,\n                   description, created_at, posted_at\n            FROM ledger_transactions\n            WHERE id = $1\n            FOR UPDATE\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "kind: DbTransactionKind",
+        "type_info": {
+          "Custom": {
+            "name": "ledger_tx_kind",
+            "kind": {
+              "Enum": [
+                "funding",
+                "withdrawal",
+                "transfer",
+                "purchase",
+                "escrow_release",
+                "reversal",
+                "adjustment"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "status: DbTransactionStatus",
+        "type_info": {
+          "Custom": {
+            "name": "ledger_tx_status",
+            "kind": {
+              "Enum": [
+                "pending",
+                "posted",
+                "archived"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "currency",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 4,
+        "name": "idempotency_key",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 5,
+        "name": "initiated_by",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 6,
+        "name": "initiated_via: DbInitiatedVia",
+        "type_info": {
+          "Custom": {
+            "name": "initiated_via",
+            "kind": {
+              "Enum": [
+                "api",
+                "webhook",
+                "admin",
+                "scheduler"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "reverses",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 8,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 10,
+        "name": "posted_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "6807a303ea0a7a0e609cf13a847f91371bcf9521e67f274a4dc376824af2e3a1"
+}

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO order_items (id, order_id, product_id, product_name, unit_price, quantity)\n            VALUES ($1, $2, $3, 'Widget', 500.00, 2)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9c9832fbe09628b56193df97a2f2e2179f3ac4f35c640b2ab9c6411bcc1c8561"
+}

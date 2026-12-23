@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT \n                l.id,\n                l.label_text,\n                COUNT(sl.store_id) as total_assignments,\n                COUNT(CASE WHEN sl.assignment_type = 'manual' THEN 1 END) as manual_assignments,\n                COUNT(CASE WHEN sl.assignment_type = 'automatic' THEN 1 END) as automatic_assignments,\n                MAX(sl.assigned_at) as last_assigned_at\n            FROM labels l\n            LEFT JOIN store_labels sl ON l.id = sl.label_id AND sl.is_active = true\n            GROUP BY l.id, l.label_text\n            ORDER BY total_assignments DESC, l.label_text\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "label_text",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "total_assignments",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "manual_assignments",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "automatic_assignments",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "last_assigned_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "81b86a429c76c9c590ebb6f7f61c193c7ff520e5b2f403c5aae58ff7b0615672"
+}

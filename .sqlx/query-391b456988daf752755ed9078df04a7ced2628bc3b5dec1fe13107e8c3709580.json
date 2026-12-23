@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT c.kind\n            FROM conversations c\n            JOIN conversation_participants p\n              ON p.conversation_id = c.id AND p.user_id = $2\n            WHERE c.id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "391b456988daf752755ed9078df04a7ced2628bc3b5dec1fe13107e8c3709580"
+}

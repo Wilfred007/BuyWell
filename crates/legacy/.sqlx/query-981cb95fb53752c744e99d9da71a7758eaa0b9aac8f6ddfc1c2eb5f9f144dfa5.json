@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT image_id FROM product_images WHERE product_id = $1 ORDER BY display_order",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "image_id",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "981cb95fb53752c744e99d9da71a7758eaa0b9aac8f6ddfc1c2eb5f9f144dfa5"
+}

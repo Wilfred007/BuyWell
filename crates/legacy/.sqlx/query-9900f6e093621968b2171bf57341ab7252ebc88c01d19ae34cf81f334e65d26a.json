@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE products \n        SET approval_status = 'declined',\n            approval_reason = $1,\n            approved_by = $2,\n            approved_at = NOW()\n        WHERE id = $3\n        RETURNING id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9900f6e093621968b2171bf57341ab7252ebc88c01d19ae34cf81f334e65d26a"
+}

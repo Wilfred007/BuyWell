@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COUNT(*) FROM activity_events\n               WHERE user_id = $1 AND action_type = $2\n                 AND occurred_at >= $3 AND occurred_at < $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "91ecbeda768636c9b5c39fe2fd87fb9c704e6d63fc7db0f2e622f6e5d989f104"
+}

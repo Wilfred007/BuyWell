@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT COUNT(*) as count\n            FROM store_labels sl\n            JOIN labels l ON sl.label_id = l.id\n            WHERE sl.store_id = $1 AND l.label_text = $2 AND sl.is_active = true\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "9759a08403a4a9bbdcd0670fab8b8b0b75bbb4b7183911097884ee2205d34ecb"
+}

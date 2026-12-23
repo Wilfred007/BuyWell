@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n             INSERT INTO product_labels (product_id, label_id) \n             VALUES ($1, $2) \n             ON CONFLICT (product_id, label_id) DO NOTHING\n             ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "59de7ddfa2cf248a21915d2d46c54b47cf545b5a2aaecf012e143c438428040f"
+}

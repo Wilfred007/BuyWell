@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE users SET first_name = 'Ada', last_name = 'Okafor', profile_image_id = 'img-ada' WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "527b6304ef32b0514bdfb8516ac8cc445183bc1646d4efc5040ed3884683f631"
+}

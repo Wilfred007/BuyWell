@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE addresses SET is_default = false, updated_at = now() WHERE user_id = $1 AND is_default",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7e97b2ec77af48c4e07470dde86a028369613e3ef6a54664ed073346597106d7"
+}

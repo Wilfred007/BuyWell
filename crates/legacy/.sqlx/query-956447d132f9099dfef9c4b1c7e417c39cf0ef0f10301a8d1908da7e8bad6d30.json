@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                SELECT COUNT(*) as \"count!\"\n                FROM calls c\n                WHERE c.status = 'declined'\n                  AND c.created_at >= NOW() - INTERVAL '1 hour' * $1\n                ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Float8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "956447d132f9099dfef9c4b1c7e417c39cf0ef0f10301a8d1908da7e8bad6d30"
+}

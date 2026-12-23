@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE sessions\n            SET revoked_at = $2, revoked_reason = $3\n            WHERE id IN (\n                SELECT id FROM sessions\n                WHERE user_id = $1 AND revoked_at IS NULL\n                ORDER BY id\n                FOR UPDATE\n            )\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f24eda0b73a28bb88f9b47457dcf18eb25f288234ddd2012b9609de08aa9c65c"
+}

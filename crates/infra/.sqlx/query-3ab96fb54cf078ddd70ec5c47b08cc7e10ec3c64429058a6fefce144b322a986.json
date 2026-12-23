@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE webhook_events\n            SET status = 'processed'::webhook_status, processed_at = $3\n            WHERE provider = $1 AND reference = $2\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3ab96fb54cf078ddd70ec5c47b08cc7e10ec3c64429058a6fefce144b322a986"
+}

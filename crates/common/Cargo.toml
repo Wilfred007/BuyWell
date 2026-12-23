@@ -1,0 +1,25 @@
+[package]
+name = "kudicall-common"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+# Test doubles (e.g. TestClock) made available to downstream crates' tests.
+test-support = []
+# Derive `sqlx::Type` on the id newtypes. Off by default so `domain` (which
+# depends on `common`) never pulls sqlx; `infra` opts in.
+sqlx = ["dep:sqlx"]
+
+[dependencies]
+rust_decimal = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
+chrono = { workspace = true }
+uuid = { workspace = true }
+sqlx = { workspace = true, optional = true }
+zeroize = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+proptest = { workspace = true }

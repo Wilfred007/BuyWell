@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO messages(id,conversation_id,sender_id,body,message_kind) VALUES($1,$2,$3,'Fake','shared_product')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0441942b53ba7a8213d7cd2c0e8681ff142328b6eca69031e95099830268ba82"
+}

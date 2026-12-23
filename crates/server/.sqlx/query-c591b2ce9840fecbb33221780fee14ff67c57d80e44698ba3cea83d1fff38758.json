@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO store_categories (id, name, is_active) VALUES ($1, 'Restaurant', true)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c591b2ce9840fecbb33221780fee14ff67c57d80e44698ba3cea83d1fff38758"
+}

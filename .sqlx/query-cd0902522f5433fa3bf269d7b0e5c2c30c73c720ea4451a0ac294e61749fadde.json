@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT conversation_id FROM chat_assignments WHERE assigned_to = $1 AND store_id = $2 AND status = 'active' ORDER BY assigned_at DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "conversation_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "cd0902522f5433fa3bf269d7b0e5c2c30c73c720ea4451a0ac294e61749fadde"
+}

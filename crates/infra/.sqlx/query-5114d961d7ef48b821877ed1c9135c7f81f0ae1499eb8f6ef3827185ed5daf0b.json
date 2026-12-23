@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO media (id, owner_id, kind, status, content_type, provider_ref, url) VALUES ($1,$2,'image','ready','image/jpeg','second','https://images.test/second')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5114d961d7ef48b821877ed1c9135c7f81f0ae1499eb8f6ef3827185ed5daf0b"
+}

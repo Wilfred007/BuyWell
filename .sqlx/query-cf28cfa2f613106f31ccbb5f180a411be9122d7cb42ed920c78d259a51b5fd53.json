@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE call_sessions SET\n            intent_type = 'ready_to_buy', request_description = 'x', urgency_level = 'not_urgent',\n            is_one_time = true, frequency_type = 'once', request_images = '{}'\n        WHERE id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cf28cfa2f613106f31ccbb5f180a411be9122d7cb42ed920c78d259a51b5fd53"
+}

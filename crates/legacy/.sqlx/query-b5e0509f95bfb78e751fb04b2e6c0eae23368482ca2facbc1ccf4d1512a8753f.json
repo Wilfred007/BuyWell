@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE instant_product_messages\n            SET\n                order_id = $1,\n                conversion_value = $2,\n                converted_at = NOW(),\n                updated_at = NOW()\n            WHERE id = $3\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Numeric",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b5e0509f95bfb78e751fb04b2e6c0eae23368482ca2facbc1ccf4d1512a8753f"
+}

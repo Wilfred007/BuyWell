@@ -1,0 +1,94 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT s.id, s.owner_user_id, s.name, s.description, s.status,\n                   s.latitude, s.longitude, s.created_at,\n                   AVG(sr.rating)::NUMERIC AS rating,\n                   COUNT(DISTINCT sr.id) AS \"review_count!\",\n                   COUNT(DISTINCT p.id) AS \"product_count!\",\n                   ROUND(AVG(p.price_amount), 4)::NUMERIC AS average_price,\n                   COALESCE(\n                       array_agg(DISTINCT k.name) FILTER (WHERE k.name IS NOT NULL),\n                       ARRAY[]::TEXT[]\n                   ) AS \"labels!\"\n            FROM stores s\n            LEFT JOIN store_reviews sr ON sr.store_id = s.id\n            LEFT JOIN products p ON p.store_id = s.id AND p.is_active\n            LEFT JOIN keyword_store_assignments ksa ON ksa.store_id = s.id\n            LEFT JOIN keywords k ON k.id = ksa.keyword_id AND k.is_active\n            WHERE s.id = ANY($1)\n            GROUP BY s.id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "owner_user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "latitude",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 6,
+        "name": "longitude",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "rating",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 9,
+        "name": "review_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 10,
+        "name": "product_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 11,
+        "name": "average_price",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 12,
+        "name": "labels!",
+        "type_info": "TextArray"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "05af1605f8eecd71068fc960d6633acbad09d1e0d639fbba22e4e65473abc6b2"
+}

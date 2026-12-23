@@ -1,0 +1,98 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT o.id, o.store_id, s.name AS store_name,\n                   o.buyer_user_id, u.first_name, u.last_name, u.profile_image_id,\n                   o.status, o.updated_at, o.created_at,\n                   COALESCE((SELECT SUM(oi.unit_price * oi.quantity)\n                             FROM order_items oi WHERE oi.order_id = o.id), 0) AS \"total!\",\n                   COALESCE((SELECT SUM(oi.quantity)\n                             FROM order_items oi WHERE oi.order_id = o.id), 0)::bigint AS \"items_count!\",\n                   (SELECT pi.url\n                      FROM order_items oi\n                      JOIN product_images pi ON pi.product_id = oi.product_id\n                     WHERE oi.order_id = o.id\n                     ORDER BY oi.id, pi.position\n                     LIMIT 1) AS primary_item_image_url\n            FROM orders o\n            JOIN stores s ON s.id = o.store_id\n            JOIN users u ON u.id = o.buyer_user_id\n            WHERE o.buyer_user_id = $1\n              AND ($2::uuid IS NULL OR s.owner_user_id = $2)\n              AND ($3::timestamptz IS NULL OR (o.created_at, o.id) < ($3, $4::uuid))\n            ORDER BY o.created_at DESC, o.id DESC\n            LIMIT $5\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "store_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "buyer_user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "first_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "last_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "profile_image_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 9,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 10,
+        "name": "total!",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 11,
+        "name": "items_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 12,
+        "name": "primary_item_image_url",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "4bd23ea6aa7a7d3b00d3152012641550596b4f6165301a7ad5dea85eb495d795"
+}

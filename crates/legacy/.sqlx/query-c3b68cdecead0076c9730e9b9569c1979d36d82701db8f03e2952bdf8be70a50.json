@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT COALESCE(SUM(interaction_count), 0)::int as \"units_sold!\"\n        FROM user_product_interactions\n        WHERE product_id = $1 AND interaction_type = 'purchase'\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "units_sold!",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "c3b68cdecead0076c9730e9b9569c1979d36d82701db8f03e2952bdf8be70a50"
+}

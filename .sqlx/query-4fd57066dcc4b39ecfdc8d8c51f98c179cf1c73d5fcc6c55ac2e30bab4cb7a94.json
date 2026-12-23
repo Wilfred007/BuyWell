@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO chat_request_targets (\n                    id, request_id, store_id, score, response_status, notified_at\n                )\n                VALUES ($1, $2, $3, $4, $5, $6)\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Numeric",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4fd57066dcc4b39ecfdc8d8c51f98c179cf1c73d5fcc6c55ac2e30bab4cb7a94"
+}

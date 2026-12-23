@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT DISTINCT sl.store_id\n            FROM store_labels sl\n            JOIN labels l ON sl.label_id = l.id\n            WHERE l.label_text = $1 AND sl.is_active = true\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "store_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "4c6d3d31c8485686f29be687a767b05bd8a473a753fd9e3314befea009f89680"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE cart_items SET quantity=7 WHERE cart_id=$1 AND product_id=$2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "259c23a9f77b569d6c38d579441b090a584abd3d04d5eca396f3106c38c2ff0a"
+}

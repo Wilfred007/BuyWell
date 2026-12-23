@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO services (id, store_id, category_id, name, description, price_amount, is_active, created_at, updated_at)\n               VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)\n               ON CONFLICT (id) DO UPDATE SET category_id=EXCLUDED.category_id, name=EXCLUDED.name,\n                   description=EXCLUDED.description, price_amount=EXCLUDED.price_amount,\n                   is_active=EXCLUDED.is_active, updated_at=EXCLUDED.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Numeric",
+        "Bool",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2a15475ec62406cf8099d5c1ea97879c06dac581e8984a7ff78a05d0f6bad3d9"
+}

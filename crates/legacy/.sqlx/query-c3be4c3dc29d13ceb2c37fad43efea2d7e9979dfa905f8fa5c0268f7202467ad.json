@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM product_images WHERE image_id = ANY($1) AND product_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c3be4c3dc29d13ceb2c37fad43efea2d7e9979dfa905f8fa5c0268f7202467ad"
+}

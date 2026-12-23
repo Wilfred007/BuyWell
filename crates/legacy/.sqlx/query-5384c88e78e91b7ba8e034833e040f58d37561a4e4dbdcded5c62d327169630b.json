@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            DELETE FROM label_performance \n            WHERE assignment_date < $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5384c88e78e91b7ba8e034833e040f58d37561a4e4dbdcded5c62d327169630b"
+}

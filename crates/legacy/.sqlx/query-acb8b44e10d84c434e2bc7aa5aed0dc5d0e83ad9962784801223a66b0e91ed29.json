@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT lp.label_effectiveness_score\n            FROM label_performance lp\n            JOIN labels l ON lp.label_id = l.id\n            WHERE lp.store_id = $1 AND l.label_text = $2\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "label_effectiveness_score",
+        "type_info": "Numeric"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "acb8b44e10d84c434e2bc7aa5aed0dc5d0e83ad9962784801223a66b0e91ed29"
+}

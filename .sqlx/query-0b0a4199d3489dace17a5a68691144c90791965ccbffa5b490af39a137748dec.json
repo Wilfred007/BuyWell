@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE messages SET deleted_at = COALESCE(deleted_at, $3) WHERE id = $1 AND sender_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0b0a4199d3489dace17a5a68691144c90791965ccbffa5b490af39a137748dec"
+}

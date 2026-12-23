@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO keywords (id, name) VALUES ($1, 'Test keyword')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6242119d7234a45345a85ed514dd728dbcead3b1b657c2325377c0acad5e1b29"
+}

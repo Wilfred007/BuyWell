@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO addresses (id, user_id, full_name, phone_number, address_line, state, city, is_default) VALUES ($1, $2, 'B', '+2348010000001', 'line', 'Lagos', 'Ikeja', true)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1308f6a2f3a238bee44400f2e98a1fe77b4feda6f68cc100d57667fe7ef7341b"
+}

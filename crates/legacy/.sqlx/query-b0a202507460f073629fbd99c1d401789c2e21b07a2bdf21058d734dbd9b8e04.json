@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT g.id, g.name\n            FROM instant_service_extras_groups seg\n            JOIN groups g ON seg.group_id = g.id\n            WHERE seg.instant_service_message_id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "b0a202507460f073629fbd99c1d401789c2e21b07a2bdf21058d734dbd9b8e04"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE escrow_holdings\n            SET status = 'disputed', updated_at = NOW()\n            WHERE id = $1 AND status = 'pending'\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9fc61bf43e989223482143b504a8677427a1b452eae1a8a1dec7ad9882ae4fd2"
+}

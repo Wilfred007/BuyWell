@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT a.currency,\n                   COALESCE((\n                       SELECT SUM(e.amount)\n                       FROM ledger_entries e\n                       JOIN ledger_transactions t ON t.id = e.transaction_id\n                       WHERE e.account_id = a.id\n                         AND e.direction = 'debit'::entry_direction\n                         AND t.status = 'pending'::ledger_tx_status\n                   ), 0) AS \"total!\"\n            FROM ledger_accounts a\n            WHERE a.id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "currency",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 1,
+        "name": "total!",
+        "type_info": "Numeric"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "6dd5c451f616b94959b8a3f95e2a399f26ecddef73a52659fe42942be4482823"
+}

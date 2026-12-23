@@ -1,0 +1,172 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                id, message_id, conversation_id, store_id,\n                service_name, description, pricing_type, base_price, min_price, max_price,\n                service_image_id, category_name,\n                source_context, call_id, created_by_user_id, handled_by_team_member_id,\n                saved_service_id, status, responded_at, response_note,\n                order_id, conversion_value, converted_at, expires_at,\n                created_at, updated_at\n            FROM instant_service_messages\n            WHERE message_id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "message_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "conversation_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "service_name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 5,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "pricing_type",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 7,
+        "name": "base_price",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 8,
+        "name": "min_price",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 9,
+        "name": "max_price",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 10,
+        "name": "service_image_id",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 11,
+        "name": "category_name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 12,
+        "name": "source_context",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 13,
+        "name": "call_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 14,
+        "name": "created_by_user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 15,
+        "name": "handled_by_team_member_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 16,
+        "name": "saved_service_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 17,
+        "name": "status",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 18,
+        "name": "responded_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 19,
+        "name": "response_note",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 20,
+        "name": "order_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 21,
+        "name": "conversion_value",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 22,
+        "name": "converted_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 23,
+        "name": "expires_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 24,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 25,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "fc1f19effa9293c33e2863a7728317ca340760c5229a7fd5b5df08e49eea400a"
+}

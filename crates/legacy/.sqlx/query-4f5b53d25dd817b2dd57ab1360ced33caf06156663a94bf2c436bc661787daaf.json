@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                UPDATE otps \n                SET verification_attempts = verification_attempts + 1,\n                    is_blocked = CASE \n                        WHEN verification_attempts + 1 >= max_attempts THEN TRUE \n                        ELSE FALSE \n                    END,\n                    blocked_at = CASE \n                        WHEN verification_attempts + 1 >= max_attempts THEN NOW() \n                        ELSE blocked_at \n                    END\n                WHERE id = $1\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4f5b53d25dd817b2dd57ab1360ced33caf06156663a94bf2c436bc661787daaf"
+}

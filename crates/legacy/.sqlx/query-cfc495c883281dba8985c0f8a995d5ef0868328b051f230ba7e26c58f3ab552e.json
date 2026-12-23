@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO conversations (participant1_id, participant2_id, conversation_type, created_at, updated_at)\n            VALUES ($1, $2, 'user_to_user', NOW(), NOW())\n            RETURNING id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "cfc495c883281dba8985c0f8a995d5ef0868328b051f230ba7e26c58f3ab552e"
+}

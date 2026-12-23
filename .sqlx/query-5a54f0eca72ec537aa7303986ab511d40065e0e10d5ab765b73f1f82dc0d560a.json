@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM voip_device_tokens WHERE user_id = $1 AND device_identifier = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5a54f0eca72ec537aa7303986ab511d40065e0e10d5ab765b73f1f82dc0d560a"
+}

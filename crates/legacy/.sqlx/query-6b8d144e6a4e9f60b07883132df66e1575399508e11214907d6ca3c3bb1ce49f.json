@@ -1,0 +1,125 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT \n                id, store_id, metric_date,\n                total_views as \"total_views!\",\n                unique_viewers as \"unique_viewers!\",\n                total_searches as \"total_searches!\",\n                conversion_rate as \"conversion_rate!\",\n                avg_response_time_hours,\n                total_orders as \"total_orders!\",\n                total_revenue as \"total_revenue!\",\n                avg_order_value as \"avg_order_value!\",\n                avg_rating,\n                total_ratings as \"total_ratings!\",\n                return_customer_rate as \"return_customer_rate!\",\n                view_growth_rate as \"view_growth_rate!\",\n                order_growth_rate as \"order_growth_rate!\",\n                created_at as \"created_at!\",\n                updated_at as \"updated_at!\"\n            FROM store_performance_metrics \n            WHERE store_id = $1 AND metric_date = $2\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "metric_date",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 3,
+        "name": "total_views!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "unique_viewers!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "total_searches!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "conversion_rate!",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 7,
+        "name": "avg_response_time_hours",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 8,
+        "name": "total_orders!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 9,
+        "name": "total_revenue!",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 10,
+        "name": "avg_order_value!",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 11,
+        "name": "avg_rating",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 12,
+        "name": "total_ratings!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 13,
+        "name": "return_customer_rate!",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 14,
+        "name": "view_growth_rate!",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 15,
+        "name": "order_growth_rate!",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 16,
+        "name": "created_at!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 17,
+        "name": "updated_at!",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "6b8d144e6a4e9f60b07883132df66e1575399508e11214907d6ca3c3bb1ce49f"
+}

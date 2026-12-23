@@ -1,0 +1,97 @@
+# kudicall-server Deployment. Requires the migration Job (migration-job.yaml)
+# to have already completed against the same database — see
+# crates/server/src/db.rs's module docs and k8s/README.md. A pod that boots
+# against a behind-schedule schema fails fast (DbError::SchemaBehind) before
+# binding a socket; it will never reach Ready, and the rollout will stall
+# and eventually be rolled back by the deployment controller rather than
+# silently serving against the wrong schema.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kudicall-server
+  labels:
+    app.kubernetes.io/name: kudicall-server
+    app.kubernetes.io/component: server
+spec:
+  # More than one replica is the whole reason P17-09 exists — a self-
+  # migrating boot races between replicas. Below 2, most of this file's
+  # value (HPA, PDB, rolling update) is moot; do not drop this to 1 without
+  # also reconsidering those.
+  replicas: 2
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kudicall-server
+      app.kubernetes.io/component: server
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: kudicall-server
+        app.kubernetes.io/component: server
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      # P17-07 (graceful shutdown: actix shutdown_timeout, outbox drain, WS
+      # session close) has not shipped yet — this is k8s's default grace
+      # period stated explicitly, not a value informed by the app's actual
+      # drain behaviour. Revisit once P17-07 lands.
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: kudicall-server
+          image: REPLACE_WITH_IMAGE_REF:REPLACE_WITH_IMAGE_TAG
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: kudicall-server-config
+            - secretRef:
+                name: kudicall-server-secrets
+ # /health/live does no I/O — a generous
+          # startupProbe covers the real boot cost (pool connect + the
+          # schema check + the admin bootstrap query) before liveness
+          # starts evaluating, so a slow-but-healthy boot isn't killed.
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          # /health/ready checks the database pool (SELECT 1) — this is what
+          # stops traffic routing to a pod that booted but lost its database.
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          # Starting point, not a measured number — P17-14's Grafana
+          # dashboards are what should inform a real value here.
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

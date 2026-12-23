@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH customer_purchases AS (\n                SELECT user_id, COUNT(*) as purchase_count\n                FROM user_store_interactions \n                WHERE store_id = $1 \n                    AND interaction_type = 'purchase'\n                    AND last_interaction >= $2 \n                    AND last_interaction <= $3\n                GROUP BY user_id\n            )\n            SELECT \n                COUNT(*) as total_customers,\n                COUNT(CASE WHEN purchase_count > 1 THEN 1 END) as return_customers\n            FROM customer_purchases\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "total_customers",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "return_customers",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "4bbd89e0a3a0a8afc9f909fbb9d9af4763f8a7e2d3182020eb50e1fcdb248632"
+}

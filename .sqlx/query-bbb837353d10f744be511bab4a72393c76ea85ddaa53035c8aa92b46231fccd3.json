@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE call_sessions SET status = 'missed', ended_at = $2 WHERE channel_id = $1 AND status = 'ringing'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bbb837353d10f744be511bab4a72393c76ea85ddaa53035c8aa92b46231fccd3"
+}

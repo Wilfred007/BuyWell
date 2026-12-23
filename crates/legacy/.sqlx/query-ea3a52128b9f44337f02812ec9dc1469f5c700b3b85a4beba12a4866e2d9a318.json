@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            DELETE FROM service_packages sp\n            USING services s\n            WHERE sp.id = $1 AND sp.service_id = $2 AND s.id = sp.service_id AND s.store_id = $3\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int4",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ea3a52128b9f44337f02812ec9dc1469f5c700b3b85a4beba12a4866e2d9a318"
+}

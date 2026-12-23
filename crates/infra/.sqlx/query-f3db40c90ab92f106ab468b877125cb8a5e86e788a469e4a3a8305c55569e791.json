@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE admin_refresh_tokens\n            SET consumed_at = $2, replaced_by = $3\n            WHERE id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f3db40c90ab92f106ab468b877125cb8a5e86e788a469e4a3a8305c55569e791"
+}

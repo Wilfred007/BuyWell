@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT upi.product_id FROM user_product_interactions upi\n             WHERE upi.user_id = $1 AND upi.interaction_type = 'purchase'\n             GROUP BY upi.product_id\n             ORDER BY MAX(upi.last_interaction) DESC LIMIT 20",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "product_id",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "38fa16bec45ef18df648f3704567de9ced5dfdf74ffcc3fdc12241cba5460163"
+}

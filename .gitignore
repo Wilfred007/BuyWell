@@ -1,0 +1,71 @@
+# --- Secrets: never commit ---
+.env
+.env.*
+!.env.example
+*.p8
+*.pem
+*.key
+*.p12
+config/apns_voip_key_sec1.p8
+config/apns_voip_key.p8
+src/config/apns_voip_key.p8
+kudicall-56b9d30ec44b.json
+*-firebase-adminsdk-*.json
+oncall-*-firebase-adminsdk-*.json
+outbound-trunk.json
+
+# --- Build / dependencies ---
+target/
+libtorch/
+venv/
+node_modules/
+
+# --- Data (runtime, not source) ---
+typesense-data/
+
+# --- OS / editor junk ---
+.DS_Store
+**/.DS_Store
+
+# --- Editor / local tooling ---
+.idea/
+.vscode/
+.trae/
+.vercel/
+**/.claude/settings.local.json
+# Agent worktrees are checkouts of this same repo; they must never be
+# committed into it.
+.claude/worktrees/
+
+# --- Generated analysis output (rebuildable, not source) ---
+# The graphify skill writes a knowledge graph next to whatever it indexed,
+# so these land at several depths.
+graphify-out/
+**/graphify-out/
+
+# --- Other repos kept separate ---
+mobile/
+
+# --- Working docs & scratch (planning artifacts, not shipped) ---
+artifacts/
+
+# --- Claude Code SDD skill scratch (task briefs/reports/progress ledger) ---
+# Self-ignoring via its own nested .gitignore already; listed here too so the
+# outer directory never shows as untracked. Path is hardcoded by the
+# subagent-driven-development skill script, not project-configurable —
+# finished task workspaces get archived into artifacts/sdd-archive/ instead
+# of living here long-term. See CLAUDE.md.
+.superpowers/
+
+# --- Local agent instructions, not shipped to the team repo ---
+CLAUDE.md
+
+# proptest writes a seed file when a property fails; those seeds are for
+# reproducing a specific failure locally, not shared state.
+proptest-regressions/
+
+# --- Local developer convenience, not shared tooling ---
+# make dbtunnel / dbquery / run-server / etc — kept local-only on purpose.
+Makefile
+.agents
+AGENTS.md

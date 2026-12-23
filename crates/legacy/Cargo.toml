@@ -1,0 +1,114 @@
+# Its own workspace root, not a member of the one above it. Cargo unifies
+# features across a workspace, and this crate's sqlx `bigdecimal` feature would
+# make the new stack's `NUMERIC` money queries resolve to `BigDecimal`. See the
+# `exclude` comment in the root Cargo.toml. Temporary — this crate is being
+# dismantled (Phase 16), and the split goes with it.
+[workspace]
+
+[package]
+name = "kudicall-backend"
+version = "0.1.0"
+edition = "2021"
+publish = false
+default-run = "kudicall-backend"
+
+[[bin]]
+name = "kudicall-backend"
+path = "src/main.rs"
+
+[dependencies]
+actix-web = "4.13"
+actix-rt = "2"
+actix-cors = "0.7"
+env_logger = "0.10.0"
+log = "0.4.19"
+serde = { version = "1.0.164", features = ["derive"] }
+serde_json = "1.0.99"
+dotenv = "0.15.0"
+config = "0.13.3"
+uuid = { version = "1.3.4", features = ["v4", "serde"] }
+chrono = { version = "0.4.26", features = ["serde"] }
+chrono-tz = "0.8"
+argon2 = "0.5.0"
+rand = "0.8.5"
+redis = { version = "0.23.0", features = ["tokio-comp"] }
+# Replacing Diesel with SQLx
+sqlx = { version = "0.8", features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "chrono", "json", "migrate", "bigdecimal", "ipnetwork", "rust_decimal"] }
+validator = { version = "0.16", features = ["derive"] }
+tracing = "0.1"
+thiserror = "1.0.40"
+anyhow = "1.0.71"
+jsonwebtoken = { version = "8.3.0", features = ["pem"] }
+base64 = "0.21.2"
+regex = "1.8.4"
+# phonetic = "0.4.0"
+phonelib = "0.1.5"
+# phonelib-builder = "0.4.0"
+actix-web-httpauth = "0.8"
+futures = "0.3.28"
+tokio = { version = "1.29.1", features = ["full", "macros", "rt", "rt-multi-thread"] }
+reqwest = { version = "^0.12", features = ["json", "multipart"] }
+bcrypt = "0.17.0"
+nanoid = "0.4.0"
+governor = "0.5"
+futures-util = "0.3"
+bytes = "1.4.0"
+actix-multipart = "0.7"
+actix-web-actors = "4.3.1"
+dashmap = "6.1.0"
+actix = "0.13.5"
+
+num-traits = "0.2"
+bigdecimal = { version = "0.4", features = ["serde"] }
+hmac = "0.12.1" 
+hex = "0.4.3"
+sha2 = "0.10.9"
+
+tokio-cron-scheduler = "0.14.0" 
+urlencoding = "2.1.3"
+
+# CLIP dependencies (optional -- gated behind the `clip` feature, see [features] below)
+image = { version = "0.24", optional = true }
+# tch = "0.20.0"
+candle-core = { version = "0.9.1", optional = true }
+candle-nn = { version = "0.9.1", optional = true }
+candle-transformers = { version = "0.9.1", optional = true }
+hf-hub = { version = "0.3", optional = true }
+tokenizers = { version = "0.15", optional = true }
+
+
+strum = { version = "0.25", features = ["derive"] }
+
+livekit-api = "0.2.0"
+livekit-protocol = "0.2.0"
+qdrant-client = "1.7.0"
+watch = "0.2.3"
+rust_decimal = { version = "1.30", features = ["db-postgres", "serde"] }
+
+# Encryption dependencies for chat
+aes-gcm = "0.10"
+chacha20poly1305 = "0.10"
+rsa = { version = "0.9", features = ["sha2", "pem", "std"] }
+
+# AWS SDK for Cloudflare R2 (S3-compatible)
+aws-config = "1.1"
+aws-sdk-s3 = { version = "1.17", features = ["behavior-version-latest"] }
+aws-lc-rs = { version = "1.13", default-features = false }
+rustls = "0.23"
+apns2 = "0.1.0"
+lazy_static = "1.5.0"
+
+[dev-dependencies]
+wiremock = "0.6.5"
+
+[features]
+default = []
+# Heavy ML deps (candle + hf-hub + tokenizers) stay out of the default build.
+# ClipService and its callers are #[cfg(feature = "clip")]-gated; the
+# clip-embedding-worker binary below requires this feature to even build.
+clip = ["dep:candle-core", "dep:candle-nn", "dep:candle-transformers", "dep:hf-hub", "dep:tokenizers", "dep:image"]
+
+[[bin]]
+name = "clip-embedding-worker"
+path = "src/bin/clip_embedding_worker.rs"
+required-features = ["clip"]

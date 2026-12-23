@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT \n                sl.store_id,\n                sl.label_id,\n                l.label_text,\n                sl.assignment_type,\n                sl.assigned_by,\n                sl.assigned_at,\n                sl.is_active\n            FROM store_labels sl\n            JOIN labels l ON sl.label_id = l.id\n            WHERE sl.store_id = $1 AND sl.is_active = true\n            ORDER BY sl.assigned_at DESC\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "label_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "label_text",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "assignment_type",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 4,
+        "name": "assigned_by",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 5,
+        "name": "assigned_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "is_active",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "f639a61841c6fcd1cb78dc28775dabedb60e223e4f906739d330e45313c3063d"
+}

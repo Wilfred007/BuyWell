@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT payload::text AS \"payload!\"\n            FROM outbox\n            WHERE kind = 'payout'\n              AND payload ->> 'debit_transaction_id' = $1\n            LIMIT 1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "payload!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "e138b8c9f72458edb31e80a5e9f6f93efc2feb5868c8ec2f879d0380d70842e4"
+}

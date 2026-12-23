@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO user_presence_settings (user_id, share_presence, updated_at)\n            VALUES ($1, $2, $3)\n            ON CONFLICT (user_id) DO UPDATE\n            SET share_presence = EXCLUDED.share_presence,\n                updated_at = EXCLUDED.updated_at\n            RETURNING share_presence\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "share_presence",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f346f46188f26e9473c29327d5b3bbd1c2fcfb2f3999875074514caf75497c7f"
+}

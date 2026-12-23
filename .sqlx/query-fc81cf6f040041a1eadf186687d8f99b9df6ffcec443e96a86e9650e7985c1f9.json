@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO user_blocks (blocker_id, blocked_id, created_at)\n            VALUES ($1, $2, $3)\n            ON CONFLICT (blocker_id, blocked_id)\n            DO UPDATE SET blocker_id = user_blocks.blocker_id\n            RETURNING blocker_id, blocked_id, created_at\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "blocker_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "blocked_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "fc81cf6f040041a1eadf186687d8f99b9df6ffcec443e96a86e9650e7985c1f9"
+}

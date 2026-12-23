@@ -1,0 +1,100 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO service_quotes (cart_item_id, service_id, customer_id, vendor_id, store_id, quoted_price, final_price, vendor_message, expires_at, updated_at)\n        VALUES ($1, $2, $3, $4, $5, $6, $6, NULL, $7, NOW())\n        ON CONFLICT (cart_item_id, customer_id, store_id)\n        DO UPDATE SET \n            quoted_price = EXCLUDED.quoted_price,\n            final_price = EXCLUDED.final_price,\n            updated_at = NOW(),\n            expires_at = EXCLUDED.expires_at,\n            status = 'pending'\n        RETURNING id, cart_item_id, service_id, customer_id, vendor_id, store_id, quoted_price, final_price, vendor_message, status, expires_at, created_at, updated_at\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "cart_item_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "service_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "customer_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "vendor_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 5,
+        "name": "store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 6,
+        "name": "quoted_price",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 7,
+        "name": "final_price",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 8,
+        "name": "vendor_message",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "status",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 10,
+        "name": "expires_at",
+        "type_info": "Timestamp"
+      },
+      {
+        "ordinal": 11,
+        "name": "created_at",
+        "type_info": "Timestamp"
+      },
+      {
+        "ordinal": 12,
+        "name": "updated_at",
+        "type_info": "Timestamp"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int4",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Numeric",
+        "Timestamp"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "38f2206ed53eebe1c810e9fa03a9c2fbf4160e0b73fdf935374a93a1750eb6cd"
+}

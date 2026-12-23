@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COALESCE(CONCAT(COALESCE(first_name,''),' ',COALESCE(last_name,'')), '') as fullname FROM users WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "fullname",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "6449424d968de1ca83bbbdcb9d5057854b741ff90bf0f2904953cd6a4ed82a67"
+}

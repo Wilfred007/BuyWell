@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO messages (id, conversation_id, sender_id, body) VALUES ($1, $2, $3, 'hi')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4fce380ffb3ab9ae3435af1444d499ff0f268b18468683489a2c27c16010c3ea"
+}

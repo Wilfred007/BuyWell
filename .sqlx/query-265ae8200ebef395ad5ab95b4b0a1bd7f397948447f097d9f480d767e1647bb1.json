@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO products (id,store_id,name,price_amount,is_active) VALUES ($1,$2,'Widget',123456789.1234,$3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "265ae8200ebef395ad5ab95b4b0a1bd7f397948447f097d9f480d767e1647bb1"
+}

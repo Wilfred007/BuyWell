@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT ci.id, ci.service_id, ci.awaiting_quote, c.user_id, s.service_name\n            FROM cart_items ci\n            JOIN carts c ON ci.cart_id = c.id\n            JOIN services s ON ci.service_id = s.id\n            WHERE ci.id = $1 AND ci.is_service = true\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "service_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "awaiting_quote",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 3,
+        "name": "user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "service_name",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "f404792d1dcbc6e86defa5f47ea2df62e9a7c4b79592751e571d1db40b64d749"
+}

@@ -1,0 +1,48 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                SELECT m.id, m.conversation_id, m.sender_id, m.body, m.created_at FROM messages m,\n                     (SELECT created_at, id FROM messages WHERE id = $3) AS cur\n                WHERE m.conversation_id = $1 AND (m.created_at, m.id) < (cur.created_at, cur.id)\n                ORDER BY m.created_at DESC, m.id DESC\n                LIMIT $2\n                ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "conversation_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "sender_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "body",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "03d4ddaf63506470e9ca31373b9b6b9eb210059e8f6025b1fd6273388a06f21f"
+}

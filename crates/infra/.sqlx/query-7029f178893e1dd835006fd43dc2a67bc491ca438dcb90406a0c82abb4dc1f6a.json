@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT user_id, phone_hash, discoverable_by_phone, contact_sync_enabled, last_synced_at\n            FROM contact_discovery_profiles\n            WHERE user_id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "phone_hash",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "discoverable_by_phone",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 3,
+        "name": "contact_sync_enabled",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "last_synced_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "7029f178893e1dd835006fd43dc2a67bc491ca438dcb90406a0c82abb4dc1f6a"
+}

@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT\n            t.id AS \"transaction_id!\",\n            SUM(CASE WHEN e.direction = 'debit' THEN e.amount ELSE -e.amount END) AS \"imbalance!\"\n        FROM ledger_transactions t\n        JOIN ledger_entries e ON e.transaction_id = t.id\n        WHERE t.status = 'posted'\n        GROUP BY t.id\n        HAVING SUM(CASE WHEN e.direction = 'debit' THEN e.amount ELSE -e.amount END) <> 0\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "transaction_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "imbalance!",
+        "type_info": "Numeric"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "7cd42328221791f8dab8b3ac123f0e675255f272f5e6e390dc5a4a86591da87e"
+}

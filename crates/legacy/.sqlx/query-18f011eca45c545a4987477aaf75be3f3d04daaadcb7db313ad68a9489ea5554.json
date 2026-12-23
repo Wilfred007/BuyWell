@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                p.id, COALESCE(uc.name, 'Uncategorized') as \"category_name!\"\n            FROM products p\n            LEFT JOIN user_categories uc ON p.category_id = uc.id\n            WHERE p.store_id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "category_name!",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "18f011eca45c545a4987477aaf75be3f3d04daaadcb7db313ad68a9489ea5554"
+}

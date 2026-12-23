@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT endpoint, request_fingerprint,\n               status AS \"status: DbIdempotencyStatus\",\n               response_body::text AS response_body\n        FROM idempotency_keys\n        WHERE user_id = $1 AND idempotency_key = $2\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "endpoint",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "request_fingerprint",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "status: DbIdempotencyStatus",
+        "type_info": {
+          "Custom": {
+            "name": "idempotency_status",
+            "kind": {
+              "Enum": [
+                "in_progress",
+                "succeeded",
+                "failed"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "response_body",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "a49ac54d35667384af7fecb404aa05c9e43afddee8d60eaf11e0a06faec6d601"
+}

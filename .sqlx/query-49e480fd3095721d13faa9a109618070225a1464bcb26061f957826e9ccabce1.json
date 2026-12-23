@@ -1,0 +1,98 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT p.id, p.store_id, s.name AS store_name, p.name, p.description,\n                   p.price_amount, p.is_active, p.created_at, s.latitude, s.longitude,\n                   (SELECT COUNT(*) FROM order_items oi\n                    JOIN orders o ON o.id = oi.order_id\n                    WHERE oi.product_id = p.id AND o.status = 'completed') AS \"purchase_count!\",\n                   COUNT(*) OVER() AS \"total!\"\n            FROM products p\n            JOIN stores s ON s.id = p.store_id\n            WHERE p.is_active AND s.status = 'active'\n              AND ($1::TEXT IS NULL OR p.name ILIKE '%' || $1 || '%'\n                   OR COALESCE(p.description, '') ILIKE '%' || $1 || '%'\n                   OR s.name ILIKE '%' || $1 || '%')\n              AND ($2::UUID IS NULL OR EXISTS (\n                    SELECT 1 FROM store_category_assignments sca\n                    WHERE sca.store_id = s.id AND sca.category_id = $2))\n              AND ($3::UUID IS NULL OR p.store_id = $3)\n              AND ($4::NUMERIC IS NULL OR p.price_amount >= $4)\n              AND ($5::NUMERIC IS NULL OR p.price_amount <= $5)\n              AND ($6::NUMERIC IS NULL OR (s.latitude IS NOT NULL AND\n                   (6371 * 2 * asin(sqrt(\n                       power(sin(radians((s.latitude - $6)::DOUBLE PRECISION) / 2), 2) +\n                       cos(radians($6::DOUBLE PRECISION)) *\n                       cos(radians(s.latitude::DOUBLE PRECISION)) *\n                       power(sin(radians((s.longitude - $7)::DOUBLE PRECISION) / 2), 2)\n                   )))::NUMERIC <= $8::NUMERIC))\n            ORDER BY\n              CASE WHEN $9 = 'price_asc' THEN p.price_amount END ASC,\n              CASE WHEN $9 = 'price_desc' THEN p.price_amount END DESC,\n              CASE WHEN $9 = 'popularity' THEN (SELECT COUNT(*) FROM order_items oi\n                    JOIN orders o ON o.id = oi.order_id\n                    WHERE oi.product_id = p.id AND o.status = 'completed') END DESC,\n              p.created_at DESC\n            LIMIT $10 OFFSET $11\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "store_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "price_amount",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 6,
+        "name": "is_active",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "latitude",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 9,
+        "name": "longitude",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 10,
+        "name": "purchase_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 11,
+        "name": "total!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Uuid",
+        "Numeric",
+        "Numeric",
+        "Numeric",
+        "Numeric",
+        "Numeric",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "49e480fd3095721d13faa9a109618070225a1464bcb26061f957826e9ccabce1"
+}

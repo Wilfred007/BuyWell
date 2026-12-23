@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO product_images (product_id, media_id, url, position) VALUES ($1,$2,'https://cdn.test/second.jpg',1), ($1,$3,'https://cdn.test/first.jpg',0)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f84b047441786af4c895eecfab166c960110ca540883c68d8de8fd752be6ffac"
+}

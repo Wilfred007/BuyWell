@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM store_category_assignments WHERE store_id = $1 AND category_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "56402410a80c2c7a03cef8da34b7bd0aea97103a3ca5b65b018aac16df579c31"
+}

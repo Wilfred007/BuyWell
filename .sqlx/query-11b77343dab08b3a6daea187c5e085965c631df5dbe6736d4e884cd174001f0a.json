@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE outbox\n            SET status = 'dead'::outbox_status,\n                attempts = attempts + 1,\n                last_error = COALESCE(last_error, 'attempts exhausted'),\n                next_attempt_at = $2\n            WHERE id = $1 AND status <> 'dispatched'::outbox_status\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "11b77343dab08b3a6daea187c5e085965c631df5dbe6736d4e884cd174001f0a"
+}

@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                cs.call_waiting_enabled, cs.queue_enabled, cs.max_queue_size,\n                cs.queue_timeout_seconds\n            FROM stores s\n            JOIN store_call_settings cs ON cs.user_id = s.owner_user_id\n            WHERE s.id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "call_waiting_enabled",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 1,
+        "name": "queue_enabled",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 2,
+        "name": "max_queue_size",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "queue_timeout_seconds",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "aeda6921ed4c749a67a1a508f49d5328c6846de61e75a0c40f0d1755e0dd3e1c"
+}

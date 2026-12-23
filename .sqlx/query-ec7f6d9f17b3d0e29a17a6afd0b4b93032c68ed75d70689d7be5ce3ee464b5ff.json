@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE products SET price_amount=1500.5000,name='Updated Chair' WHERE id=$1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ec7f6d9f17b3d0e29a17a6afd0b4b93032c68ed75d70689d7be5ce3ee464b5ff"
+}

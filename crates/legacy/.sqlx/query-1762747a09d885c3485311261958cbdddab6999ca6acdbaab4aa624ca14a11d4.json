@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT keyword_id, COUNT(*) as count FROM keyword_stores ks \n                 JOIN stores s ON ks.store_id = s.id \n                 WHERE keyword_id = ANY($1) AND s.status = 'active' AND s.is_hidden = false \n                 GROUP BY keyword_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "keyword_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "count",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "1762747a09d885c3485311261958cbdddab6999ca6acdbaab4aa624ca14a11d4"
+}

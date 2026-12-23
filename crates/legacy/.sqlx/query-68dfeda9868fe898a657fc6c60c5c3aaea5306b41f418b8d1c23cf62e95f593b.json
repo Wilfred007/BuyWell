@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE cart_items \n            SET quoted_price = $1, awaiting_quote = false, price = $1, updated_at = NOW()\n            WHERE id = $2\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Numeric",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "68dfeda9868fe898a657fc6c60c5c3aaea5306b41f418b8d1c23cf62e95f593b"
+}

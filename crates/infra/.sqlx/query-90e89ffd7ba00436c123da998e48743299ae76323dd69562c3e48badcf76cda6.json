@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT NOT EXISTS (\n                SELECT 1 FROM unnest($1::uuid[]) AS recipient(id)\n                WHERE NOT EXISTS (\n                    SELECT 1 FROM call_sessions c\n                    WHERE c.callee_user_id = recipient.id AND c.status IN ('ringing', 'accepted')\n                )\n            ) AS \"all_busy!\"\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "all_busy!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "90e89ffd7ba00436c123da998e48743299ae76323dd69562c3e48badcf76cda6"
+}

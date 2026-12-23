@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT scg.group_id, scg.min_selections, scg.max_selections, g.name, g.description\n            FROM service_complimentary_groups scg\n            JOIN groups g ON scg.group_id = g.id\n            WHERE scg.service_id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "group_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "min_selections",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "max_selections",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 4,
+        "name": "description",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "6c69745c15304f49a2f68f244d490aefc5a7a56381c8e58334cfc8ab0b185997"
+}

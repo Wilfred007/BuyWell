@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT i.id, i.name, i.price::TEXT as price_str, i.image_id, i.description\n            FROM instant_service_snapshot_group_items gi\n            JOIN instant_service_snapshot_items i ON gi.item_id = i.id\n            WHERE gi.group_id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "price_str",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "image_id",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 4,
+        "name": "description",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      true,
+      true
+    ]
+  },
+  "hash": "9d98b3198ce7756fd63e1ca4673eb7ba5980c6112bee8f41d6c7663cdb3d35c8"
+}

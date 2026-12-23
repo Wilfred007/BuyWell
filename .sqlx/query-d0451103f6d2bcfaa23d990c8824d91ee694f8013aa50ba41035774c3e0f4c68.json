@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE chat_request_targets\n            SET response_status = CASE WHEN store_id = $2 THEN 'accepted' ELSE 'expired' END,\n                responded_at = CASE WHEN store_id = $2 THEN $3 ELSE responded_at END\n            WHERE request_id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d0451103f6d2bcfaa23d990c8824d91ee694f8013aa50ba41035774c3e0f4c68"
+}

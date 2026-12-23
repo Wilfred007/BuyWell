@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO contact_discovery_profiles (user_id, phone_hash)\n            VALUES ($1, $2)\n            ON CONFLICT (user_id) DO UPDATE SET phone_hash = EXCLUDED.phone_hash, updated_at = now()\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "71924254db7bf9b46a3e5208dd8e21a1fb6dea22b37b92e3bb2c71d407b21be0"
+}

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                        INSERT INTO keyword_products \n                        (id, keyword_id, product_id, relevance_score, assignment_type, assigned_by)\n                        SELECT \n                            gen_random_uuid(),\n                            $1,\n                            unnest($2::int[]),\n                            unnest($3::numeric[]),\n                            'automatic',\n                            NULL\n                        ON CONFLICT (keyword_id, product_id) DO NOTHING\n                        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4Array",
+        "NumericArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "29b764c38dc27568b9140067063efdacd72f57bfa5fbd8202c2b6758c7853f44"
+}

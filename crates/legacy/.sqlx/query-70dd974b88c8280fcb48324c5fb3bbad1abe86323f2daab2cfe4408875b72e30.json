@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO store_performance_metrics \n            (store_id, metric_date, total_views, unique_viewers, total_searches, \n             conversion_rate, total_orders, total_revenue, avg_order_value, \n             avg_rating, total_ratings, return_customer_rate, view_growth_rate, order_growth_rate)\n            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)\n            ON CONFLICT (store_id, metric_date)\n            DO UPDATE SET \n                total_views = $3,\n                unique_viewers = $4,\n                total_searches = $5,\n                conversion_rate = $6,\n                total_orders = $7,\n                total_revenue = $8,\n                avg_order_value = $9,\n                avg_rating = $10,\n                total_ratings = $11,\n                return_customer_rate = $12,\n                view_growth_rate = $13,\n                order_growth_rate = $14,\n                updated_at = NOW()\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Numeric",
+        "Int4",
+        "Numeric",
+        "Numeric",
+        "Numeric",
+        "Int4",
+        "Numeric",
+        "Numeric",
+        "Numeric"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "70dd974b88c8280fcb48324c5fb3bbad1abe86323f2daab2cfe4408875b72e30"
+}

@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT u.id, u.first_name, u.last_name, cdp.phone_hash\n            FROM contact_discovery_profiles cdp\n            JOIN users u ON u.id = cdp.user_id\n            WHERE cdp.phone_hash = ANY($1::text[]) AND cdp.discoverable_by_phone = true\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "first_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "last_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "phone_hash",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "6d2d260e929186ffdb9aa11051e857bd39bd187e0b395202a8c562fa65c5b54a"
+}

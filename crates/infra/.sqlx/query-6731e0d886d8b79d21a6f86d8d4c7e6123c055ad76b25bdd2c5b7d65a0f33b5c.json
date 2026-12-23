@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT id, kind AS \"kind: DbAccountKind\", owner_user_id, currency, active\n            FROM ledger_accounts\n            WHERE id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "kind: DbAccountKind",
+        "type_info": {
+          "Custom": {
+            "name": "ledger_account_kind",
+            "kind": {
+              "Enum": [
+                "user_wallet",
+                "escrow",
+                "platform_revenue",
+                "payment_gateway",
+                "settlement_bank"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "owner_user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "currency",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 4,
+        "name": "active",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "6731e0d886d8b79d21a6f86d8d4c7e6123c055ad76b25bdd2c5b7d65a0f33b5c"
+}

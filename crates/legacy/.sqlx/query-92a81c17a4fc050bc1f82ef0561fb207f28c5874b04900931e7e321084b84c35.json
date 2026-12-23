@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                            INSERT INTO service_packages (\n                                service_id, package_name, package_description, package_price, package_status, image_id\n                            ) VALUES ($1, $2, $3, $4, $5, $6)\n                            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Varchar",
+        "Text",
+        "Numeric",
+        "Varchar",
+        "Varchar"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "92a81c17a4fc050bc1f82ef0561fb207f28c5874b04900931e7e321084b84c35"
+}

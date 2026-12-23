@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO ledger_transactions\n                (id, kind, status, currency, idempotency_key, initiated_by,\n                 initiated_via, reverses, description, created_at, posted_at)\n            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        {
+          "Custom": {
+            "name": "ledger_tx_kind",
+            "kind": {
+              "Enum": [
+                "funding",
+                "withdrawal",
+                "transfer",
+                "purchase",
+                "escrow_release",
+                "reversal",
+                "adjustment"
+              ]
+            }
+          }
+        },
+        {
+          "Custom": {
+            "name": "ledger_tx_status",
+            "kind": {
+              "Enum": [
+                "pending",
+                "posted",
+                "archived"
+              ]
+            }
+          }
+        },
+        "Varchar",
+        "Uuid",
+        "Uuid",
+        {
+          "Custom": {
+            "name": "initiated_via",
+            "kind": {
+              "Enum": [
+                "api",
+                "webhook",
+                "admin",
+                "scheduler"
+              ]
+            }
+          }
+        },
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1d3e97a2a72d5cfb86687156569647c3a0e342e1d0d1c4b5c60256ca87030fca"
+}

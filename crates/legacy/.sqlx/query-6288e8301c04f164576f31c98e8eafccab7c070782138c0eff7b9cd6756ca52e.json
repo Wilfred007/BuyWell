@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE otp_code_usage \n            SET usage_count = 0, \n                last_used_at = NULL,\n                last_used_by_user_id = NULL,\n                last_used_by_admin_id = NULL,\n                last_used_phone_number = NULL,\n                updated_at = NOW()\n            WHERE otp_code = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6288e8301c04f164576f31c98e8eafccab7c070782138c0eff7b9cd6756ca52e"
+}

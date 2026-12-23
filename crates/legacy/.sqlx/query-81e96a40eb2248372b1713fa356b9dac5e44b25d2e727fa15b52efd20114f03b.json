@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                    INSERT INTO instant_service_complimentary_groups (\n                        instant_service_message_id, group_id, min_selections, max_selections\n                    )\n                    VALUES ($1, $2, $3, $4)\n                    ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "81e96a40eb2248372b1713fa356b9dac5e44b25d2e727fa15b52efd20114f03b"
+}

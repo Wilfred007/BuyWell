@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE instant_product_messages\n            SET status = 'expired', updated_at = NOW()\n            WHERE status = 'pending' AND expires_at < NOW()\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "03068af4c52d3b8e7e9e377e1d77abe54a9620da5c7e9d7134a0d9bb9172df16"
+}

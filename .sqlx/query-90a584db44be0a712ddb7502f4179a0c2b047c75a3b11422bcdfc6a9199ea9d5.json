@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE product_card_messages SET product_name=$2,description=$3,unit_price=$4,image_url=$5,quantity=$6,status=$7 WHERE message_id=$1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Numeric",
+        "Text",
+        "Int4",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "90a584db44be0a712ddb7502f4179a0c2b047c75a3b11422bcdfc6a9199ea9d5"
+}

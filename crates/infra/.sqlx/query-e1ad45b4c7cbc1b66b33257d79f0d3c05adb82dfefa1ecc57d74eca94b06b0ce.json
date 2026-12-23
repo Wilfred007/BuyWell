@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO orders\n                (id, buyer_user_id, store_id, status, fee_amount, ledger_transaction_id,\n                 created_at, updated_at)\n            VALUES ($1, $2, $3, 'placed', 50.0000, $4, now(), now())\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e1ad45b4c7cbc1b66b33257d79f0d3c05adb82dfefa1ecc57d74eca94b06b0ce"
+}

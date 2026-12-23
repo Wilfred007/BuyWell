@@ -1,0 +1,43 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH target AS (\n                SELECT id, created_at\n                FROM messages\n                WHERE id = $3 AND conversation_id = $1\n            )\n            INSERT INTO conversation_read_state\n                (conversation_id, user_id, last_read_message_id, read_at)\n            SELECT $1, $2, target.id, $4 FROM target\n            ON CONFLICT (conversation_id, user_id) DO UPDATE\n            SET last_read_message_id = EXCLUDED.last_read_message_id,\n                read_at = EXCLUDED.read_at\n            WHERE EXISTS (\n                SELECT 1\n                FROM messages current_message, target\n                WHERE current_message.id = conversation_read_state.last_read_message_id\n                  AND (current_message.created_at, current_message.id)\n                      < (target.created_at, target.id)\n            )\n            RETURNING conversation_id, user_id, last_read_message_id, read_at\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "conversation_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "last_read_message_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "read_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "cbb41f08b8de254a7040ad7147362405a522473a320ec03cb38b9690924e430b"
+}

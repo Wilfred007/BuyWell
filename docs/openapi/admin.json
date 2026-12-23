@@ -1,0 +1,1162 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "KudiCall Admin API",
+    "description": "Internal API for the KudiCall admin panel. Not for public distribution.",
+    "license": {
+      "name": ""
+    },
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/v1/admin/auth/login": {
+      "post": {
+        "tags": [
+          "Admin · Auth"
+        ],
+        "summary": "Admin login (step 1 of 2FA).",
+        "description": "Verifies the email + password and, on success, emails a one-time code. The\nresponse is uniform regardless of whether the email exists, the password\nmatched, or the account is locked — it never reveals which. Public.",
+        "operationId": "admin_login_handler",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "If the credentials are valid, a code has been emailed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLoginResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The verification email could not be delivered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/auth/logout": {
+      "post": {
+        "tags": [
+          "Admin · Auth"
+        ],
+        "summary": "Log out of the current admin session.",
+        "description": "Revokes the admin session behind the presented refresh token. Idempotent —\nan unknown or already-revoked token still returns success. Public —\nauthenticated by the refresh token itself.",
+        "operationId": "admin_logout_handler",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminLogoutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Session revoked (idempotent)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLogoutResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/auth/logout-all": {
+      "post": {
+        "tags": [
+          "Admin · Auth"
+        ],
+        "summary": "Log out of all admin sessions.",
+        "description": "Revokes every session belonging to the refresh token's admin. Idempotent.\nPublic — authenticated by the refresh token itself.",
+        "operationId": "admin_logout_all_handler",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminLogoutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "All admin sessions revoked (idempotent)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLogoutResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/auth/me": {
+      "get": {
+        "tags": [
+          "Admin · Auth"
+        ],
+        "summary": "The authenticated admin.",
+        "description": "Returns the caller's id, role, and the permissions the role grants, taken\nfrom the verified admin access token. Requires the `view_admin_profile`\npermission, which every admin role holds.",
+        "operationId": "admin_me_handler",
+        "responses": {
+          "200": {
+            "description": "The authenticated admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminMeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid admin access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated but not permitted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/auth/refresh": {
+      "post": {
+        "tags": [
+          "Admin · Auth"
+        ],
+        "summary": "Refresh an admin session.",
+        "description": "Exchanges a valid admin refresh token for a new access token and a rotated\nrefresh token. Replaying a rotated token is detected as theft and revokes the\nwhole session family. Public — authenticated by the refresh token itself.",
+        "operationId": "admin_refresh_handler",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminRefreshRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "New admin access and refresh tokens",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminTokenPairResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Refresh token invalid, expired, revoked, replayed, or the admin is no longer active",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/auth/verify": {
+      "post": {
+        "tags": [
+          "Admin · Auth"
+        ],
+        "summary": "Admin verify (step 2 of 2FA).",
+        "description": "Verifies the emailed OTP and, on success, opens an admin session and returns\nan access + refresh pair (`role=admin`). A wrong/expired/consumed code or an\nunknown challenge returns a uniform 401. Public.",
+        "operationId": "admin_verify_handler",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminVerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Verified; admin tokens issued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminTokenResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many incorrect attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/promotions/leaderboard": {
+      "get": {
+        "tags": [
+          "Admin · Analytics"
+        ],
+        "summary": "Read the top of the current promotion season's activity leaderboard.",
+        "description": "Requires `view_promotion_leaderboard` (Ops or SuperAdmin). Does not\nfilter by KYC verification — confirm a candidate's KYC status\nindependently before paying anyone out; this endpoint only measures and\nranks activity, it never moves money.",
+        "operationId": "get_promotion_leaderboard_handler",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Defaults to 3 (a podium) when omitted.",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32",
+              "minimum": 0
+            },
+            "example": 3
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The top of the current season's leaderboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromotionLeaderboardResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid admin access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Admin lacks view_promotion_leaderboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/store-categories": {
+      "get": {
+        "tags": [
+          "Admin · Moderation"
+        ],
+        "summary": "List every store-taxonomy category, active or not.",
+        "description": "Requires `manage_store_categories` (Ops).",
+        "operationId": "list_store_categories_handler",
+        "responses": {
+          "200": {
+            "description": "Every category",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListStoreCategoriesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid admin access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Admin lacks manage_store_categories",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Admin · Moderation"
+        ],
+        "summary": "Create a new store-taxonomy category.",
+        "description": "Requires `manage_store_categories` (Ops).",
+        "operationId": "create_store_category_handler",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStoreCategoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The saved category",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreCategoryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid admin access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Admin lacks manage_store_categories",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid field value, or the name is already in use",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/store-categories/{id}": {
+      "delete": {
+        "tags": [
+          "Admin · Moderation"
+        ],
+        "summary": "Delete a store-taxonomy category.",
+        "description": "Requires `manage_store_categories` (Ops). Store assignments referencing\nthis category are removed with it.",
+        "operationId": "delete_store_category_handler",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The category's id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The category was deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteStoreCategoryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid admin access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Admin lacks manage_store_categories",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Admin · Moderation"
+        ],
+        "summary": "Update a store-taxonomy category.",
+        "description": "Requires `manage_store_categories` (Ops).",
+        "operationId": "update_store_category_handler",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The category's id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStoreCategoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The updated category",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreCategoryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid admin access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Admin lacks manage_store_categories",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such category",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid field value",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AdminDto": {
+        "type": "object",
+        "description": "The authenticated admin (minimal).",
+        "required": [
+          "id",
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The admin's email address.",
+            "example": "admin@kudicall.com"
+          },
+          "id": {
+            "type": "string",
+            "description": "The admin's unique id.",
+            "example": "b3f1c2d4-5e6f-7081-92a3-b4c5d6e7f809"
+          }
+        }
+      },
+      "AdminLoginRequest": {
+        "type": "object",
+        "description": "Step 1 of admin sign-in: submit email + password to be emailed an OTP.",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The admin's email address.",
+            "example": "admin@kudicall.com"
+          },
+          "password": {
+            "type": "string",
+            "description": "The admin's password. Verified as submitted — never strength-checked\nhere, so a wrong password is indistinguishable from an unknown account.",
+            "example": "correct horse battery staple"
+          }
+        }
+      },
+      "AdminLoginResponse": {
+        "type": "object",
+        "description": "The uniform step-1 response. Deliberately says nothing about whether the\nemail exists or the password matched (no account/stage enumeration).",
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "A fixed, non-committal message.",
+            "example": "If those credentials are valid, a verification code has been sent."
+          }
+        }
+      },
+      "AdminLogoutRequest": {
+        "type": "object",
+        "description": "Revoke an admin session (or all of them) by its refresh token.",
+        "required": [
+          "refresh_token"
+        ],
+        "properties": {
+          "refresh_token": {
+            "type": "string",
+            "description": "The opaque refresh token identifying the session.",
+            "example": "b7c1f0a2e4d9…"
+          }
+        }
+      },
+      "AdminLogoutResponse": {
+        "type": "object",
+        "description": "The uniform logout acknowledgement. Always `true`: logout is idempotent and\ndeliberately reveals nothing about whether the token was valid.",
+        "required": [
+          "success"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "Always `true`.",
+            "example": true
+          }
+        }
+      },
+      "AdminMeResponse": {
+        "type": "object",
+        "description": "The authenticated admin, with the permissions the role grants.",
+        "required": [
+          "id",
+          "role",
+          "permissions"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The admin's unique id.",
+            "example": "b3f1c2d4-5e6f-7081-92a3-b4c5d6e7f809"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The permissions the role grants, as stable snake-case labels. Sorted, so\nthe response is deterministic.",
+            "example": [
+              "manage_admins",
+              "view_admin_profile"
+            ]
+          },
+          "role": {
+            "type": "string",
+            "description": "The admin's role.",
+            "example": "superadmin"
+          }
+        }
+      },
+      "AdminRefreshRequest": {
+        "type": "object",
+        "description": "Exchange an admin refresh token for a new token pair.",
+        "required": [
+          "refresh_token"
+        ],
+        "properties": {
+          "refresh_token": {
+            "type": "string",
+            "description": "The opaque refresh token issued at verify or at the previous refresh.",
+            "example": "b7c1f0a2e4d9…"
+          }
+        }
+      },
+      "AdminTokenPairResponse": {
+        "type": "object",
+        "description": "A rotated admin access + refresh pair.",
+        "required": [
+          "access_token",
+          "token_type",
+          "expires_in_secs",
+          "refresh_token",
+          "refresh_expires_in_secs"
+        ],
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "description": "The newly signed admin access token (a JWT, `role=admin`)."
+          },
+          "expires_in_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds until the access token expires.",
+            "example": 900
+          },
+          "refresh_expires_in_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds until the rotated refresh token's idle expiry.",
+            "example": 2592000
+          },
+          "refresh_token": {
+            "type": "string",
+            "description": "The rotated refresh token. The one you presented is now dead — replaying\nit is treated as theft and revokes the session."
+          },
+          "token_type": {
+            "type": "string",
+            "description": "The token scheme; always `\"Bearer\"`.",
+            "example": "Bearer"
+          }
+        }
+      },
+      "AdminTokenResponse": {
+        "type": "object",
+        "description": "A successful admin verification: the access + refresh pair plus the admin.",
+        "required": [
+          "access_token",
+          "token_type",
+          "expires_in_secs",
+          "refresh_token",
+          "refresh_expires_in_secs",
+          "admin"
+        ],
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "description": "The signed admin access token (a JWT, `role=admin`)."
+          },
+          "admin": {
+            "$ref": "#/components/schemas/AdminDto",
+            "description": "The authenticated admin."
+          },
+          "expires_in_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds until the access token expires.",
+            "example": 900
+          },
+          "refresh_expires_in_secs": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Seconds until the refresh token's idle expiry.",
+            "example": 2592000
+          },
+          "refresh_token": {
+            "type": "string",
+            "description": "The refresh token — store securely; exchange it in a later admin slice."
+          },
+          "token_type": {
+            "type": "string",
+            "description": "The token scheme; always `\"Bearer\"`.",
+            "example": "Bearer"
+          }
+        }
+      },
+      "AdminVerifyRequest": {
+        "type": "object",
+        "description": "Step 2 of admin sign-in: submit the emailed OTP to receive tokens.",
+        "required": [
+          "email",
+          "otp"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The admin's email address (must match step 1).",
+            "example": "admin@kudicall.com"
+          },
+          "otp": {
+            "type": "string",
+            "description": "The six-digit code delivered by email.",
+            "example": "424242"
+          }
+        }
+      },
+      "ApiError": {
+        "type": "object",
+        "description": "The uniform API error body plus its HTTP status. Serialises to the stable\nshape; `status` is transport-only and never serialised.",
+        "required": [
+          "code",
+          "message",
+          "request_id"
+        ],
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode",
+            "description": "Stable machine-readable code."
+          },
+          "fields": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FieldError"
+            },
+            "description": "Field-level detail for validation failures."
+          },
+          "message": {
+            "type": "string",
+            "description": "Human-readable explanation. Safe to display; never internal detail.",
+            "example": "Your request could not be processed."
+          },
+          "request_id": {
+            "type": "string",
+            "description": "Correlation id to quote when reporting a problem."
+          }
+        }
+      },
+      "CreateStoreCategoryRequest": {
+        "type": "object",
+        "description": "A new store-taxonomy category.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional explanatory text."
+          },
+          "icon_media_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Optional icon, a confirmed media id.",
+            "example": "b3f1c2d4-5e6f-7081-92a3-b4c5d6e7f809"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name, globally unique.",
+            "example": "Restaurant"
+          }
+        }
+      },
+      "DeleteStoreCategoryResponse": {
+        "type": "object",
+        "description": "Acknowledges a category was deleted.",
+        "required": [
+          "deleted"
+        ],
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ErrorCode": {
+        "type": "string",
+        "description": "Stable, machine-readable error code. Clients switch on this, never the message.",
+        "enum": [
+          "request.validation",
+          "request.malformed",
+          "request.idempotency_key",
+          "resource.not_found",
+          "favourites.invalid_subject_type",
+          "favourites.cannot_favourite_self",
+          "favourites.subject_not_found",
+          "favourites.subject_not_visible",
+          "favourites.rate_limited",
+          "favourites.idempotency_key_reused",
+          "internal.error",
+          "auth.validation",
+          "auth.invalid_otp",
+          "auth.too_many_attempts",
+          "auth.rate_limited",
+          "auth.delivery_failed",
+          "media.provider_unavailable",
+          "auth.invalid_refresh",
+          "auth.unauthenticated",
+          "pin.invalid",
+          "pin.not_set",
+          "pin.already_set",
+          "pin.incorrect",
+          "pin.locked",
+          "pin.reset_not_authorized",
+          "auth.forbidden",
+          "search.unavailable",
+          "system.not_ready",
+          "wallet.insufficient_funds",
+          "wallet.account_inactive",
+          "wallet.idempotency_conflict",
+          "wallet.request_in_flight",
+          "wallet.not_found",
+          "wallet.email_required",
+          "webhook.rejected",
+          "resource.conflict",
+          "call.not_participant",
+          "call.already_terminal",
+          "call.not_accepted",
+          "call.accept_race_lost",
+          "call.stale_dispatch",
+          "call.no_sim_available",
+          "call.cannot_call_self",
+          "call.questionnaire_required",
+          "call.no_callable_recipients",
+          "call.store_settings_not_found",
+          "call.waiting_disabled",
+          "call.queue_disabled",
+          "call.queue_full",
+          "call.queue_entry_not_found",
+          "call.queue_entry_expired",
+          "call.queue_entry_already_resolved",
+          "call.queue_entry_not_authorized",
+          "kyc.invalid_bvn",
+          "kyc.verification_failed"
+        ]
+      },
+      "FieldError": {
+        "type": "object",
+        "description": "A single field-level validation failure.",
+        "required": [
+          "field",
+          "message"
+        ],
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "The offending field's name.",
+            "example": "phone_number"
+          },
+          "message": {
+            "type": "string",
+            "description": "A human-readable, safe-to-display explanation.",
+            "example": "must be a valid E.164 phone number"
+          }
+        }
+      },
+      "LeaderboardEntryResponse": {
+        "type": "object",
+        "description": "One ranked row of the promotion leaderboard.",
+        "required": [
+          "rank",
+          "user_id",
+          "total_points"
+        ],
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Position within the returned list, 1-indexed.",
+            "example": 1,
+            "minimum": 0
+          },
+          "total_points": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Total points within the current season.",
+            "example": 47
+          },
+          "user_id": {
+            "type": "string",
+            "example": "b3f1c2d4-5e6f-7081-92a3-b4c5d6e7f809"
+          }
+        }
+      },
+      "ListStoreCategoriesResponse": {
+        "type": "object",
+        "description": "Every store-taxonomy category.",
+        "required": [
+          "categories"
+        ],
+        "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoreCategoryResponse"
+            }
+          }
+        }
+      },
+      "PromotionLeaderboardResponse": {
+        "type": "object",
+        "description": "The top of the current season's promotion leaderboard.\n\nDoes not filter by KYC verification — see `kudicall_domain::promotion`'s\nmodule doc. Confirm a candidate's KYC status independently before\ntreating a row as podium-worthy.",
+        "required": [
+          "entries"
+        ],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaderboardEntryResponse"
+            }
+          }
+        }
+      },
+      "StoreCategoryResponse": {
+        "type": "object",
+        "description": "A store-taxonomy category.",
+        "required": [
+          "id",
+          "name",
+          "is_active"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon_media_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "example": "b3f1c2d4-5e6f-7081-92a3-b4c5d6e7f809"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string",
+            "example": "Restaurant"
+          }
+        }
+      },
+      "UpdateStoreCategoryRequest": {
+        "type": "object",
+        "description": "A partial update to a category. Omitted fields are left unchanged.",
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon_media_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_active": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearer_auth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Admin · Auth",
+      "description": "Admin login, second-factor verification, and tokens."
+    },
+    {
+      "name": "Admin · Moderation",
+      "description": "Content and listing moderation."
+    },
+    {
+      "name": "Admin · Analytics",
+      "description": "Platform metrics and reporting."
+    }
+  ]
+}

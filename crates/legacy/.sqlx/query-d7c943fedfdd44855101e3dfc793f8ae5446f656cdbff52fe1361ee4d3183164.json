@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT g.id, g.name, scg.min_selections, scg.max_selections\n            FROM instant_service_complimentary_groups scg\n            JOIN groups g ON scg.group_id = g.id\n            WHERE scg.instant_service_message_id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "min_selections",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "max_selections",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "d7c943fedfdd44855101e3dfc793f8ae5446f656cdbff52fe1361ee4d3183164"
+}

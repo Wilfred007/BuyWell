@@ -1,0 +1,104 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                s.id,\n                s.name,\n                s.description,\n                s.logo_image_id,\n                s.address,\n                s.status,\n                s.is_hidden,\n                s.latitude,\n                s.longitude,\n                ks.relevance_score::float8 AS relevance_score,\n                COALESCE(AVG(sr.rating), 0.0) AS avg_rating,\n                COUNT(sr.*)                   AS total_reviews,\n                avg_price.avg_price::float8  AS average_price,\n                CASE\n                    WHEN s.latitude IS NOT NULL AND s.longitude IS NOT NULL THEN\n                        6371.0 * acos(\n                            cos(radians($2)) * cos(radians(s.latitude)) * cos(radians(s.longitude) - radians($3))\n                            + sin(radians($2)) * sin(radians(s.latitude))\n                        )\n                    ELSE NULL\n                END AS distance_km\n            -- See the note in get_keyword_stores_paginated_db: the public\n            -- listing rule lives in this view so the geo and non-geo lists\n            -- cannot disagree about who is eligible.\n            FROM keyword_public_stores ks\n            JOIN stores s ON ks.store_id = s.id\n            LEFT JOIN store_ratings sr ON sr.store_id = s.id\n            LEFT JOIN (\n                SELECT store_id, AVG(price)::float8 AS avg_price\n                FROM products\n                WHERE status = 'Available'\n                GROUP BY store_id\n            ) AS avg_price ON avg_price.store_id = s.id\n            WHERE\n                ks.keyword_id = $1\n                AND s.latitude IS NOT NULL\n                AND s.longitude IS NOT NULL\n                AND (\n                    6371.0 * acos(\n                        cos(radians($2)) * cos(radians(s.latitude)) * cos(radians(s.longitude) - radians($3))\n                        + sin(radians($2)) * sin(radians(s.latitude))\n                    )\n                ) <= $4\n            GROUP BY\n                s.id,\n                s.name,\n                s.description,\n                s.logo_image_id,\n                s.address,\n                s.status,\n                s.is_hidden,\n                s.latitude,\n                s.longitude,\n                ks.relevance_score,\n                avg_price.avg_price\n            ORDER BY distance_km ASC, ks.relevance_score DESC\n            LIMIT $5\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "logo_image_id",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 4,
+        "name": "address",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "status",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 6,
+        "name": "is_hidden",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 7,
+        "name": "latitude",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 8,
+        "name": "longitude",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 9,
+        "name": "relevance_score",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 10,
+        "name": "avg_rating",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 11,
+        "name": "total_reviews",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 12,
+        "name": "average_price",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 13,
+        "name": "distance_km",
+        "type_info": "Float8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Float8",
+        "Float8",
+        "Float8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      true,
+      true,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "0cacce86a82d296affab542ec8be20a7213acbd701c266d8d3ce2097a3311776"
+}

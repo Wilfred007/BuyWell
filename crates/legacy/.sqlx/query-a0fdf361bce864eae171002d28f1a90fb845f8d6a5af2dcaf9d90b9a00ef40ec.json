@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                    INSERT INTO service_extras_groups (\n                        service_id, group_id\n                    ) VALUES ($1, $2)\n                    ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a0fdf361bce864eae171002d28f1a90fb845f8d6a5af2dcaf9d90b9a00ef40ec"
+}

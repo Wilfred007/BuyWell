@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO service_media (service_id, media_id, position) VALUES ($1,$2,5)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "69685d8a46437a1cd0a9aa21593aee7ae5f0f425171cc8cf4769e21f96b441c5"
+}

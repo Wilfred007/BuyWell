@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO keyword_favourites (keyword_id, user_id, created_at)\n            VALUES ($1, $2, now())\n            ON CONFLICT (keyword_id, user_id) DO NOTHING\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "993b744c46c7a7d5735f2db8d75333ed92a5a6f98003ca087ff22f84a9bc1e72"
+}

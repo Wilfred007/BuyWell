@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE store_categories SET icon_url = 'https://img.test/legacy' WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7d77cac9afcb9f76f818cc8743da9d52ec1dcb041aad0aba9b9fe5ce85642338"
+}

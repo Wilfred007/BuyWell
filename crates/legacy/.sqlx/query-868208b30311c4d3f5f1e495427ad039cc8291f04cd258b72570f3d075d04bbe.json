@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                SELECT DISTINCT\n                    u.id AS user_id,\n                    u.phone_number,\n                    u.created_at\n                FROM users u\n                WHERE u.phone_verified = true\n                    AND u.phone_number IS NOT NULL\n                    AND u.phone_number != ''\n                    AND NOT EXISTS (\n                        SELECT 1 FROM user_phone_hashes uph\n                        WHERE uph.user_id = u.id\n                    )\n                ORDER BY u.created_at\n                ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "phone_number",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "868208b30311c4d3f5f1e495427ad039cc8291f04cd258b72570f3d075d04bbe"
+}

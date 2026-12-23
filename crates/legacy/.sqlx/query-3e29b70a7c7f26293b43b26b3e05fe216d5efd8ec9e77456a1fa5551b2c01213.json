@@ -1,0 +1,131 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO orders (\n                    id,\n                    checkout_id,\n                    user_id,\n                    store_id,\n                    store_name,\n                    store_image,\n                    delivery_address,\n                    additional_notes,\n                    currency,\n                    total_amount,\n                    status,\n                    paystack_reference,\n                    escrow_release_type,\n                    escrow_release_date,\n                    paid_at\n                )\n                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, NOW())\n                RETURNING id, checkout_id, user_id, store_id, store_name, store_image,\n                          delivery_address, additional_notes, currency, total_amount,\n                          status, paystack_reference, escrow_release_type, escrow_release_date,\n                          created_at, updated_at, paid_at\n                ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "checkout_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "store_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "store_image",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "delivery_address",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "additional_notes",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "currency",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 9,
+        "name": "total_amount",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 10,
+        "name": "status",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 11,
+        "name": "paystack_reference",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "escrow_release_type",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 13,
+        "name": "escrow_release_date",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 14,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 15,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 16,
+        "name": "paid_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Varchar",
+        "Float8",
+        "Varchar",
+        "Text",
+        "Varchar",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "3e29b70a7c7f26293b43b26b3e05fe216d5efd8ec9e77456a1fa5551b2c01213"
+}

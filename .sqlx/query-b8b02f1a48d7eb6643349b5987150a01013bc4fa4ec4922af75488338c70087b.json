@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE otp_challenges SET created_at = created_at - INTERVAL '2 minutes' WHERE phone_number = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b8b02f1a48d7eb6643349b5987150a01013bc4fa4ec4922af75488338c70087b"
+}

@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO product_card_messages (message_id,product_id,store_id,kind,product_name,unit_price,currency,quantity,status) VALUES ($1,$2,$3,$4,'Widget',123456789.1234,'NGN',1,'active')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "30ab90296ec765cad68a480e3e0b3441a3d423667df323bc44416c7eff221c9e"
+}

@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT s.name AS store_name,\n                   o.buyer_user_id, u.first_name, u.last_name, u.profile_image_id\n            FROM orders o\n            JOIN stores s ON s.id = o.store_id\n            JOIN users u ON u.id = o.buyer_user_id\n            WHERE o.id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "store_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "buyer_user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "first_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "last_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "profile_image_id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "580b5d69cc4383e7e0f30105832a9ef24f05157043eeee070a6ab24838aa5560"
+}

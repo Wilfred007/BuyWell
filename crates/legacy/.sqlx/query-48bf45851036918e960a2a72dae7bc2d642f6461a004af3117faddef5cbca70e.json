@@ -1,0 +1,106 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT \n                c.id as cart_id,\n                c.store_id,\n                s.name as store_name,\n                c.created_at as cart_created_at,\n                c.updated_at as cart_updated_at,\n                ci.id as item_id,\n                ci.product_id,\n                ci.service_id,\n                ci.quantity,\n                ci.price as unit_price,\n                p.product_name as \"product_name?\",\n                srv.service_name as \"service_name?\",\n                pi.image_id as \"product_image_id?\",\n                ci.is_service,\n                ci.awaiting_quote\n            FROM carts c\n            JOIN stores s ON c.store_id = s.id\n            LEFT JOIN cart_items ci ON c.id = ci.cart_id\n            LEFT JOIN products p ON ci.product_id = p.id\n            LEFT JOIN services srv ON ci.service_id = srv.id\n            LEFT JOIN product_images pi ON p.id = pi.product_id AND pi.display_order = 0\n            WHERE c.user_id = $1\n            ORDER BY c.store_id, ci.id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "cart_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "store_name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "cart_created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 4,
+        "name": "cart_updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "item_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "product_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "service_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 8,
+        "name": "quantity",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 9,
+        "name": "unit_price",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 10,
+        "name": "product_name?",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 11,
+        "name": "service_name?",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 12,
+        "name": "product_image_id?",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 13,
+        "name": "is_service",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 14,
+        "name": "awaiting_quote",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "48bf45851036918e960a2a72dae7bc2d642f6461a004af3117faddef5cbca70e"
+}

@@ -1,0 +1,37 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO ledger_entries\n                    (id, transaction_id, account_id, direction, amount, created_at)\n                VALUES ($1, $2, $3, $4, $5, $6)\n                RETURNING seq\n                ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "seq",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        {
+          "Custom": {
+            "name": "entry_direction",
+            "kind": {
+              "Enum": [
+                "debit",
+                "credit"
+              ]
+            }
+          }
+        },
+        "Numeric",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d3a6c0da15a52a73e7f86c2a45884045ae3d914a6886cac4a99c4049f34c6aaa"
+}

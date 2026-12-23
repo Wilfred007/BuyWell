@@ -1,0 +1,31 @@
+# Requires a metrics-server (or equivalent) already running in-cluster for
+# the CPU metric to resolve — this manifest does not install one.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: kudicall-server
+  labels:
+    app.kubernetes.io/name: kudicall-server
+    app.kubernetes.io/component: server
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: kudicall-server
+  # Floor of 2 matches the Deployment default and the reason P17-09 exists —
+  # do not let the HPA scale below the replica count multi-replica migration
+  # safety assumes.
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleDown:
+      # Avoid flapping replicas down right after a burst — money-moving
+      # traffic (wallet/payments) is bursty around payout windows.
+      stabilizationWindowSeconds: 300

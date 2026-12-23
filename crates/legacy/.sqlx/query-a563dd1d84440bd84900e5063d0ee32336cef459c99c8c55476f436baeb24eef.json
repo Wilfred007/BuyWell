@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                SELECT service_id, image_id, image_order\n                FROM service_images\n                WHERE service_id = ANY($1)\n                ORDER BY service_id, image_order\n                ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "service_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "image_id",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "image_order",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4Array"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "a563dd1d84440bd84900e5063d0ee32336cef459c99c8c55476f436baeb24eef"
+}

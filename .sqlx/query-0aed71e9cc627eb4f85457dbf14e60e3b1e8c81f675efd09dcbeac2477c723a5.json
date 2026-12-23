@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO catalog_categories (id, name) VALUES ($1,'Beauty')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0aed71e9cc627eb4f85457dbf14e60e3b1e8c81f675efd09dcbeac2477c723a5"
+}

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO store_ratings (user_id, store_id, rating) VALUES ($1, $2, $3)\n             ON CONFLICT (user_id, store_id) DO UPDATE SET rating = $3, updated_at = NOW()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Float8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "655f621b1ef907a936c4034b0f7c6ade67044b0a47ed35bd6fc21ad7a18db649"
+}

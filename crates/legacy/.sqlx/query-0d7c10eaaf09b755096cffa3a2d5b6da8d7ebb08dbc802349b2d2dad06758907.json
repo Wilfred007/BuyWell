@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO keyword_analytics (id, keyword_id, date, view_count, click_count, search_count, conversion_count)\n            VALUES ($1, $2, $3, 1, 0, 0, 0)\n            ON CONFLICT (keyword_id, date)\n            DO UPDATE SET \n                view_count = keyword_analytics.view_count + 1,\n                updated_at = NOW()\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0d7c10eaaf09b755096cffa3a2d5b6da8d7ebb08dbc802349b2d2dad06758907"
+}

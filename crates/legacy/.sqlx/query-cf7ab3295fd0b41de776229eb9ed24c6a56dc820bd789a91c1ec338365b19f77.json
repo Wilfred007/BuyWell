@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                SELECT \n                    product_id,\n                    json_agg(\n                        json_build_object(\n                            'image_id', image_id,\n                            'display_order', display_order\n                        ) ORDER BY display_order\n                    ) as images\n                FROM product_images\n                WHERE product_id = ANY($1)\n                GROUP BY product_id\n                ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "product_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "images",
+        "type_info": "Json"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4Array"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "cf7ab3295fd0b41de776229eb9ed24c6a56dc820bd789a91c1ec338365b19f77"
+}

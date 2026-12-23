@@ -1,0 +1,100 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT id, date, otp_type, total_generated as \"total_generated!\", total_sent as \"total_sent!\", total_verified as \"total_verified!\",\n                   total_failed_attempts as \"total_failed_attempts!\", total_expired as \"total_expired!\", total_blocked as \"total_blocked!\", unique_users as \"unique_users!\",\n                   unique_phone_numbers as \"unique_phone_numbers!\", success_rate as \"success_rate!\", created_at, updated_at\n            FROM otp_analytics \n            WHERE date >= CURRENT_DATE - INTERVAL '1 day' * $1\n            ORDER BY date DESC\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "date",
+        "type_info": "Date"
+      },
+      {
+        "ordinal": 2,
+        "name": "otp_type",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "total_generated!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "total_sent!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "total_verified!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "total_failed_attempts!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "total_expired!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 8,
+        "name": "total_blocked!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 9,
+        "name": "unique_users!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 10,
+        "name": "unique_phone_numbers!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 11,
+        "name": "success_rate!",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 12,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 13,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Float8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "35a9328f1e0d824da9e621d3ff25d25d54a3536175ccccf2bb2181720016e4a1"
+}

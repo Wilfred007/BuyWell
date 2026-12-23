@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT phone_number, COUNT(*) as otp_count\n            FROM otps \n            WHERE created_at >= NOW() - INTERVAL '1 day' * $1\n            GROUP BY phone_number\n            ORDER BY otp_count DESC\n            LIMIT 20\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "phone_number",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 1,
+        "name": "otp_count",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Float8"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "2d9d4523457546b0b41adf856298d351ff0dfee50739c304fbf877f621bf1925"
+}

@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE call_sessions\n            SET status = 'declined', declined_at = $2, decline_reason = $3, other_reason = $4\n            WHERE id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "daa43b09bcce0a841f62e9fa7f3e8ca85b3bbf1f02d181ebfb5c0779bd9e9f0e"
+}

@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT DISTINCT s.id\n            FROM stores s\n            LEFT JOIN keyword_store_assignments ksa ON ksa.store_id = s.id\n            LEFT JOIN keywords k ON k.id = ksa.keyword_id AND k.is_active\n            WHERE s.status = 'active'\n              AND (s.name ILIKE '%' || $1 || '%'\n                   OR COALESCE(s.description, '') ILIKE '%' || $1 || '%'\n                   OR k.name ILIKE '%' || $1 || '%')\n              AND ($3::NUMERIC IS NULL OR (s.latitude IS NOT NULL AND\n                   (6371 * 2 * asin(sqrt(\n                       power(sin(radians((s.latitude - $3)::DOUBLE PRECISION) / 2), 2) +\n                       cos(radians($3::DOUBLE PRECISION)) *\n                       cos(radians(s.latitude::DOUBLE PRECISION)) *\n                       power(sin(radians((s.longitude - $4)::DOUBLE PRECISION) / 2), 2)\n                   )))::NUMERIC <= $5::NUMERIC))\n            ORDER BY s.id\n            LIMIT $2\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8",
+        "Numeric",
+        "Numeric",
+        "Numeric"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "8c0b657ea1c152be5991a7e27eceff59197b153a61fa9fc63f415dab6bfd89c5"
+}

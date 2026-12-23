@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO keywords (id, name, is_active) VALUES ($1, 'Retired', false)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e5e85ff36b3b61aef95fc2f14373dd87feb724e616156f69f5279cfcaf400c40"
+}

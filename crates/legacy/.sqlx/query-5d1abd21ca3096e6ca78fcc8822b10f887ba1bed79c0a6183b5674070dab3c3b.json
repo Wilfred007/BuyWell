@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                    INSERT INTO service_complimentary_groups (\n                        service_id, group_id, min_selections, max_selections\n                    ) VALUES ($1, $2, $3, $4)\n                    ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5d1abd21ca3096e6ca78fcc8822b10f887ba1bed79c0a6183b5674070dab3c3b"
+}

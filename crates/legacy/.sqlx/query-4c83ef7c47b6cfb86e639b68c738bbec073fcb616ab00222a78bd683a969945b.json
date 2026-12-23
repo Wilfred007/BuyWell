@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO product_extras_groups (\n                    product_id, group_id\n                ) VALUES ($1, $2)\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4c83ef7c47b6cfb86e639b68c738bbec073fcb616ab00222a78bd683a969945b"
+}

@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                SELECT COUNT(*) as \"count!\"\n                FROM calls c\n                WHERE c.status = 'pending' \n                  AND c.created_at < NOW() - INTERVAL '5 minutes'\n                ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "0172cba088484173d8e12d0f894fbceee5baee15c047a524e140a6de239e7d2a"
+}

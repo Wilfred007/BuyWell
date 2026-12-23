@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE keywords SET icon = 'img-id', image_url = 'https://img.test/ppe' WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2843baf7980da0e7ceb6466b8126b724b5138e85f56f558b9829ee5acde03768"
+}

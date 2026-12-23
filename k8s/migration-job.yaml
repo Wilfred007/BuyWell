@@ -1,0 +1,68 @@
+# Pre-rollout migration Job (P17-09). Runs `kudicall-server migrate` — the
+# same image and binary as the Deployment, a subcommand that applies every
+# pending migration against DATABASE_URL and exits. See
+# crates/server/src/db.rs's module docs for why this exists: `build_pool`
+# no longer migrates on boot, only checks the schema is caught up
+# (DbError::SchemaBehind / DbError::Dirty) and refuses to serve if not.
+#
+# MUST complete successfully before the Deployment below is applied/rolled —
+# see k8s/README.md for the two-phase apply. This Job's pod gets only
+# DATABASE_URL, not the full secret/config set: its blast radius is the one
+# thing it touches, matching db::database_url_from_env's design (it does not
+# call Config::from_env at all).
+#
+# The Job name is fixed, which means a Job object is immutable once created:
+# re-running a later rollout that also changes migrations needs either a
+# uniquely-suffixed name (kustomize `nameSuffix`, once P17-05 templates
+# this per build) or `kubectl delete job/kudicall-server-migrate
+# --ignore-not-found` before re-applying. See k8s/README.md.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kudicall-server-migrate
+  labels:
+    app.kubernetes.io/name: kudicall-server
+    app.kubernetes.io/component: migrate
+spec:
+  # A hung migration should not block a rollout pipeline indefinitely — if
+  # this is exceeded, treat it as the "Boot failure" runbook's Dirty case:
+  # stop and investigate by hand, do not just re-run.
+  activeDeadlineSeconds: 300
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: kudicall-server
+        app.kubernetes.io/component: migrate
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: REPLACE_WITH_IMAGE_REF:REPLACE_WITH_IMAGE_TAG
+          imagePullPolicy: IfNotPresent
+          args: ["migrate"]
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: kudicall-server-secrets
+                  key: DATABASE_URL
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM keyword_stores WHERE keyword_id = $1 AND store_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c205d1644b9c5210fb3de14109e5b6d65ebd7bf233779182f4928599faa5464e"
+}

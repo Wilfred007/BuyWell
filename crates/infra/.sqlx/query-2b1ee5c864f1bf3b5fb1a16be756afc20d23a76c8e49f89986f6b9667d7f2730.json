@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE call_queue_entries SET status = 'expired', updated_at = $2 WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2b1ee5c864f1bf3b5fb1a16be756afc20d23a76c8e49f89986f6b9667d7f2730"
+}

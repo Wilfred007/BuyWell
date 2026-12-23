@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                    INSERT INTO otp_code_usage (\n                        otp_code, usage_count, last_used_at, last_used_by_user_id, \n                        last_used_by_admin_id, last_used_phone_number, is_default_token\n                    )\n                    VALUES ($1, 1, NOW(), $2, $3, $4, TRUE)\n                    ON CONFLICT (otp_code) DO UPDATE SET\n                        usage_count = otp_code_usage.usage_count + 1,\n                        last_used_at = NOW(),\n                        last_used_by_user_id = EXCLUDED.last_used_by_user_id,\n                        last_used_by_admin_id = EXCLUDED.last_used_by_admin_id,\n                        last_used_phone_number = EXCLUDED.last_used_phone_number,\n                        updated_at = NOW()\n                    ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "Uuid",
+        "Uuid",
+        "Varchar"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "049e3cc07fb1a6dc75289c195d66d70d5ead1ee73d55df729e0a1046023e61d3"
+}

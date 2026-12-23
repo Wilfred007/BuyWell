@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE ledger_balance_snapshots\n            SET balance = $2, last_entry_seq = $3, updated_at = $4\n            WHERE account_id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Numeric",
+        "Int8",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cc0189d70c71c33da6a069ac25380a48c6fffdf344d790d94a9fcc8069a17686"
+}

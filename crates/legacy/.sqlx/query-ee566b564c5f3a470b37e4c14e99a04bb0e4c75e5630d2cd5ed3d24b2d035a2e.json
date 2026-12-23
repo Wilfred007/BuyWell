@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT l.label_text\n            FROM store_labels sl\n            JOIN labels l ON sl.label_id = l.id\n            WHERE sl.store_id = $1 AND sl.is_active = true\n            ORDER BY l.label_text\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "label_text",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ee566b564c5f3a470b37e4c14e99a04bb0e4c75e5630d2cd5ed3d24b2d035a2e"
+}

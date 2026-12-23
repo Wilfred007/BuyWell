@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE webhook_events\n            SET status = 'failed'::webhook_status, last_error = $3\n            WHERE provider = $1 AND reference = $2\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0eb6304e490825bb6bff5373e62eb59622edbc7ec197ff1cb89e4deff4ee06af"
+}

@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO keyword_suggestions\n                (id, user_id, name, description, store_category_id, suggested_store_ids)\n            VALUES ($1, $2, $3, $4, $5, $6)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "57dbe57612fd6d10fc233d4c8c4cb794b1bc6d47c08860a33b5bdb1eb16af26b"
+}

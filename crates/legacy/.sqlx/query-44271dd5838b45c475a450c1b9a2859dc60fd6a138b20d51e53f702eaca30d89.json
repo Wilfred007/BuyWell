@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                SELECT COUNT(DISTINCT c.id) as \"count!\"\n                FROM calls c\n                LEFT JOIN call_sessions cs ON c.channel_id = cs.call_id\n                WHERE (c.status = 'accepted' AND (cs.status = 'active' OR cs.status IS NULL))\n                   OR (c.status = 'pending' AND c.created_at > NOW() - INTERVAL '5 minutes')\n                ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "44271dd5838b45c475a450c1b9a2859dc60fd6a138b20d51e53f702eaca30d89"
+}

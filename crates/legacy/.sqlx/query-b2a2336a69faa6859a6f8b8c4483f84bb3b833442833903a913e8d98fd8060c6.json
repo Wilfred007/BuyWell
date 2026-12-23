@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT store_id FROM store_category_assignments\n                 WHERE category_id = $1 AND category_type = 'system'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "store_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b2a2336a69faa6859a6f8b8c4483f84bb3b833442833903a913e8d98fd8060c6"
+}

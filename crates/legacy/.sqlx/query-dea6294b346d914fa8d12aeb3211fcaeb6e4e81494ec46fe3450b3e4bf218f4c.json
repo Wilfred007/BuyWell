@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT COUNT(DISTINCT s.id)\n            FROM stores s\n            INNER JOIN category_public_stores cps ON s.id = cps.store_id\n            WHERE cps.category_id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "dea6294b346d914fa8d12aeb3211fcaeb6e4e81494ec46fe3450b3e4bf218f4c"
+}

@@ -1,0 +1,86 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO cart_items (cart_id, service_id, quantity, price, is_service, awaiting_quote)\n            VALUES ($1, $2, $3, $4, true, $5)\n            RETURNING id, cart_id, product_id, service_id, quantity, price, created_at, updated_at,\n                      is_service, awaiting_quote, quoted_price\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "cart_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "product_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "service_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "quantity",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "price",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 6,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "is_service",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 9,
+        "name": "awaiting_quote",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 10,
+        "name": "quoted_price",
+        "type_info": "Numeric"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int4",
+        "Int4",
+        "Numeric",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "8e915841206e0e510004edde1ebd89492ac47cb8eea395d1a52eeb828112ca4b"
+}

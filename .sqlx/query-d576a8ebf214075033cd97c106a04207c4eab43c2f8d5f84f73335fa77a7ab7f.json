@@ -1,0 +1,47 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT m.conversation_id, m.user_id, u.first_name, u.last_name, u.profile_image_id\n            FROM (\n                SELECT conversation_id, user_id,\n                       ROW_NUMBER() OVER (PARTITION BY conversation_id\n                                          ORDER BY joined_at, user_id) AS rn\n                  FROM conversation_participants\n                 WHERE conversation_id = ANY($1)\n            ) m\n            JOIN users u ON u.id = m.user_id\n            WHERE m.rn <= $2\n            ORDER BY m.conversation_id, m.rn\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "conversation_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "first_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "last_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "profile_image_id",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "d576a8ebf214075033cd97c106a04207c4eab43c2f8d5f84f73335fa77a7ab7f"
+}

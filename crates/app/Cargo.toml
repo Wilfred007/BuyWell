@@ -1,0 +1,37 @@
+[package]
+name = "kudicall-app"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+kudicall-common = { path = "../common" }
+kudicall-domain = { path = "../domain" }
+async-trait = { workspace = true }
+thiserror = { workspace = true }
+anyhow = { workspace = true }
+chrono = { workspace = true }
+# Funding references are ours to generate and are handed to a payment provider,
+# so they must be unguessable. Already a workspace dependency.
+uuid = { workspace = true }
+# The idempotency store replays a *cached response*, which the use case has to
+# encode. Both crates are already workspace dependencies; this puts the encoding
+# where the value is produced rather than inventing a second representation.
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+tokio = { workspace = true, features = ["time"] }
+# `PlaceOrder`'s fee-from-a-rate computation is the first place in `app` that
+# needs a raw `Decimal` — a config-sourced percentage rate is one by nature,
+# unlike every other fee in this codebase so far (a flat `Money` amount, e.g.
+# `WITHDRAWAL_FEE_NGN`). `domain` still never touches it; see
+# `crates/app/src/commerce/pricing.rs`. Already a workspace dependency, was
+# dev-only here until this use case needed it for real.
+rust_decimal = { workspace = true }
+
+# app must never depend on infra, api, sqlx, or actix-*. It
+# reaches I/O only through domain ports injected as Arc<dyn Trait>.
+
+[dev-dependencies]
+proptest = { workspace = true }
+kudicall-common = { path = "../common", features = ["test-support"] }

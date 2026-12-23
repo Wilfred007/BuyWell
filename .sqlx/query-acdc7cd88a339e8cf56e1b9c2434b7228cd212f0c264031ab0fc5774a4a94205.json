@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO messages\n                (id, conversation_id, sender_id, message_kind, body,\n                 reply_to_message_id, forwarded_from_message_id, edited_at,\n                 deleted_at, created_at)\n            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Uuid",
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "acdc7cd88a339e8cf56e1b9c2434b7228cd212f0c264031ab0fc5774a4a94205"
+}

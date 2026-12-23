@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT id FROM conversations\n            WHERE (participant1_id = $1 AND participant2_id = $2)\n               OR (participant1_id = $2 AND participant2_id = $1)\n            LIMIT 1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9193139a355acc1ca5a14b91ad5c432147addeb71a3afea0dc3af674752670ba"
+}

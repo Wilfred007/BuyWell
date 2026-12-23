@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO label_performance \n                (store_id, label_id, views_since_assignment, conversions_since_assignment, \n                 revenue_since_assignment, label_conversion_rate, label_effectiveness_score, assignment_date)\n                VALUES ($1, $2, $3, $4, $5, $6, $7, $8)\n                ON CONFLICT (store_id, label_id)\n                DO UPDATE SET \n                    views_since_assignment = $3,\n                    conversions_since_assignment = $4,\n                    revenue_since_assignment = $5,\n                    label_conversion_rate = $6,\n                    label_effectiveness_score = $7,\n                    last_performance_check = NOW()\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Numeric",
+        "Numeric",
+        "Numeric",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2bcd0e295ac6f2b9a029d8fd5fb0d6a315624ad50edbf9ad4a8010df864a436e"
+}

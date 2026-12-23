@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                UPDATE calls SET status = $1 WHERE channel_id = $2\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c8bbb587ecacc7abcd25b7bbc674107375db8362ed9ec99ae6f34e7c7ca6917b"
+}

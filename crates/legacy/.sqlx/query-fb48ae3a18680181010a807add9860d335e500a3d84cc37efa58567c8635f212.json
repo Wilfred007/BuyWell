@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE wallets\n            SET account_number = $1,\n                bank_name      = $2,\n                bank_code      = $3\n            WHERE id = $4\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fb48ae3a18680181010a807add9860d335e500a3d84cc37efa58567c8635f212"
+}

@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                UPDATE call_sessions\n                SET status = 'ended', ended_at = $2, ended_by = $3, duration_seconds = $4\n                WHERE id = $1\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0903474c0b8ef0b2e37bc1f94627410f029c739b0016eddf7c0dd22b319b813a"
+}

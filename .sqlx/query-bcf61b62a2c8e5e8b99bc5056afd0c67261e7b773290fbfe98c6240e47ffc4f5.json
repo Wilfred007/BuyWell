@@ -1,0 +1,92 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT k.id, k.name, k.description, k.icon, k.image_url, k.is_active, k.created_at,\n                   sc.id AS \"category_id?\", sc.name AS \"category_name?\",\n                   COUNT(DISTINCT CASE WHEN s.status = 'active' THEN s.id END) AS \"total_stores!\",\n                   COUNT(DISTINCT CASE WHEN p.is_active THEN p.id END) AS \"total_products!\",\n                   COALESCE((SELECT SUM(ka.view_count + ka.search_count + ka.click_count * 2 +\n                                               ka.conversion_count * 5)\n                             FROM keyword_analytics ka\n                             WHERE ka.keyword_id = k.id\n                               AND ka.recorded_on >= CURRENT_DATE - 30), 0)::NUMERIC\n                       AS \"popularity_score!\"\n            FROM keywords k\n            LEFT JOIN store_categories sc ON sc.id = k.store_category_id\n            LEFT JOIN keyword_store_assignments ksa ON ksa.keyword_id = k.id\n            LEFT JOIN stores s ON s.id = ksa.store_id\n            LEFT JOIN keyword_product_assignments kpa ON kpa.keyword_id = k.id\n            LEFT JOIN products p ON p.id = kpa.product_id\n            WHERE k.is_active\n              AND ($1::TEXT IS NULL OR k.name ILIKE '%' || $1 || '%'\n                   OR COALESCE(k.description, '') ILIKE '%' || $1 || '%')\n              AND ($2::UUID IS NULL OR k.store_category_id = $2)\n            GROUP BY k.id, sc.id, sc.name\n            ORDER BY\n              CASE WHEN $3 THEN COUNT(DISTINCT CASE WHEN s.status = 'active' THEN s.id END) END DESC,\n              k.name\n            LIMIT $4 OFFSET $5\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "icon",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "image_url",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "is_active",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 6,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "category_id?",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 8,
+        "name": "category_name?",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "total_stores!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 10,
+        "name": "total_products!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 11,
+        "name": "popularity_score!",
+        "type_info": "Numeric"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Bool",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "bcf61b62a2c8e5e8b99bc5056afd0c67261e7b773290fbfe98c6240e47ffc4f5"
+}

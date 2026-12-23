@@ -1,0 +1,68 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO keyword_stores (id, keyword_id, store_id, relevance_score, assignment_type, assigned_by)\n            VALUES ($1, $2, $3, $4, 'manual', $5)\n            ON CONFLICT (keyword_id, store_id) \n            DO UPDATE SET \n                relevance_score = $4,\n                assignment_type = 'manual',\n                assigned_by = $5,\n                updated_at = NOW()\n            RETURNING id, keyword_id, store_id, relevance_score, assignment_type, assigned_by, created_at, updated_at\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "keyword_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "relevance_score",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 4,
+        "name": "assignment_type",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 5,
+        "name": "assigned_by",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 6,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Numeric",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "2b873fcd656047294028508966e37c841b9170c42a3272b31dbd812de6ed7cfc"
+}

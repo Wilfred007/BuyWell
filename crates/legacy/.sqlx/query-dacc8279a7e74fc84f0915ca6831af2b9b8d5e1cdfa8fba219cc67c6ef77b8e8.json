@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM product_complimentary_groups WHERE product_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dacc8279a7e74fc84f0915ca6831af2b9b8d5e1cdfa8fba219cc67c6ef77b8e8"
+}

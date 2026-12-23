@@ -1,0 +1,78 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT \n                id, user_id, store_id, \n                interaction_type as \"interaction_type: InteractionType\",\n                interaction_count as \"interaction_count!\", \n                interaction_value, session_id, \n                NULL::text as user_location, \n                last_interaction as \"last_interaction!\",\n                created_at as \"created_at!\"\n            FROM user_store_interactions \n            WHERE user_id = $1 AND store_id = $2\n            ORDER BY last_interaction DESC\n            LIMIT $3\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "interaction_type: InteractionType",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 4,
+        "name": "interaction_count!",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "interaction_value",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 6,
+        "name": "session_id",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 7,
+        "name": "user_location",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "last_interaction!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 9,
+        "name": "created_at!",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      null,
+      true,
+      true
+    ]
+  },
+  "hash": "632cdf33ec827792c7cac469fb8dfe48f0cba70b310d13bce9794354e56e7ff9"
+}

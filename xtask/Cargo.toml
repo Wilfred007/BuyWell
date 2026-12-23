@@ -1,0 +1,15 @@
+[package]
+name = "xtask"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+# serde_json is already resolved in the workspace lock (used by the legacy
+# crate); reused here to parse `cargo metadata` output.
+serde_json = "1"
+# Pulled in only to call `UserApiDoc::openapi()` / `AdminApiDoc::openapi()`
+# for the `openapi` command (both specs generated and
+# committed to docs/openapi/ on every build).
+kudicall-api = { path = "../crates/api" }
+utoipa = { workspace = true }

@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE funding_intents\n            SET status = $2, fulfilled_at = $3\n            WHERE reference = $1 AND status = 'pending'::funding_intent_status\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        {
+          "Custom": {
+            "name": "funding_intent_status",
+            "kind": {
+              "Enum": [
+                "pending",
+                "fulfilled",
+                "abandoned"
+              ]
+            }
+          }
+        },
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9dd3c140c2671c781f1ec7bd2ba0f595bff14167037dfce044911e8483fbac6d"
+}

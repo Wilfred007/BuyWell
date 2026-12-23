@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                g.id as group_id,\n                g.name as group_name\n            FROM instant_product_extras_groups ipeg\n            JOIN groups g ON ipeg.group_id = g.id\n            WHERE ipeg.instant_product_message_id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "group_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "group_name",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "06361900260db039122416ffc826793d16a2a2e23634e53dd4870e2b130b07f6"
+}

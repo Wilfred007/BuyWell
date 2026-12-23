@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM service_images WHERE service_id = $1 AND image_id = ANY($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "62d676368ae518b1eaa9deaa83da47c5e546afbe0d71be5dc7a9b1c901033b53"
+}

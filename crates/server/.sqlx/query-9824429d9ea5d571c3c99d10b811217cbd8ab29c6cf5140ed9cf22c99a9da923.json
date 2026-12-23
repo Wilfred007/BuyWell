@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT a.id AS \"account_id!\", s.balance AS \"balance!\"\n        FROM ledger_balance_snapshots s\n        JOIN ledger_accounts a ON a.id = s.account_id\n        WHERE a.kind IN ('user_wallet', 'escrow') AND s.balance < 0\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "account_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "balance!",
+        "type_info": "Numeric"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "9824429d9ea5d571c3c99d10b811217cbd8ab29c6cf5140ed9cf22c99a9da923"
+}

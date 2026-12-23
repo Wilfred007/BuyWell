@@ -1,0 +1,92 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                p.id,\n                p.product_name,\n                p.description,\n                p.price::float8 AS price,\n                p.status,\n                s.id                AS store_id,\n                s.name              AS store_name,\n                s.latitude,\n                s.longitude,\n                COALESCE((\n                    SELECT COUNT(*)::int8\n                    FROM user_product_interactions upi\n                    WHERE upi.product_id = p.id AND upi.interaction_type = 'view'\n                ), 0)              AS view_count,\n                ARRAY(\n                    SELECT pi.image_id\n                    FROM product_images pi\n                    WHERE pi.product_id = p.id\n                    ORDER BY pi.display_order\n                )                  AS image_ids,\n                CASE\n                    WHEN s.latitude IS NOT NULL AND s.longitude IS NOT NULL THEN\n                        6371.0 * acos(\n                            cos(radians($2)) * cos(radians(s.latitude)) * cos(radians(s.longitude) - radians($3))\n                            + sin(radians($2)) * sin(radians(s.latitude))\n                        )\n                    ELSE NULL\n                END AS distance_km\n            -- Driven by the per-product tag, not the store's tag. Reaching\n            -- products through keyword_stores meant a vendor tagged to a\n            -- keyword contributed its whole catalogue to that keyword.\n            FROM keyword_public_products kpp\n            JOIN products p ON p.id = kpp.product_id\n            JOIN stores s ON p.store_id = s.id\n            WHERE\n                kpp.keyword_id = $1\n                AND s.latitude IS NOT NULL\n                AND s.longitude IS NOT NULL\n                AND (\n                    6371.0 * acos(\n                        cos(radians($2)) * cos(radians(s.latitude)) * cos(radians(s.longitude) - radians($3))\n                        + sin(radians($2)) * sin(radians(s.latitude))\n                    )\n                ) <= $4\n            ORDER BY distance_km ASC, p.product_name ASC\n            LIMIT $5\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "product_name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "price",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 4,
+        "name": "status",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 5,
+        "name": "store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 6,
+        "name": "store_name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 7,
+        "name": "latitude",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 8,
+        "name": "longitude",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 9,
+        "name": "view_count",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 10,
+        "name": "image_ids",
+        "type_info": "VarcharArray"
+      },
+      {
+        "ordinal": 11,
+        "name": "distance_km",
+        "type_info": "Float8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Float8",
+        "Float8",
+        "Float8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "59004e6b59d70be155afce6c0f56d8d1c53efff4940d8ea89eb9e0914f8d5832"
+}

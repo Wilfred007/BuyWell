@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT\n            s.account_id AS \"account_id!\",\n            s.balance AS \"snapshot_balance!\",\n            ledger_balance(s.account_id) AS \"computed_balance!\"\n        FROM ledger_balance_snapshots s\n        WHERE s.balance <> ledger_balance(s.account_id)\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "account_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "snapshot_balance!",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 2,
+        "name": "computed_balance!",
+        "type_info": "Numeric"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "7ed8974f4ebe71d3f7adf6099c0221e399ae43e8ec8a0aa16fe7105687a153b2"
+}

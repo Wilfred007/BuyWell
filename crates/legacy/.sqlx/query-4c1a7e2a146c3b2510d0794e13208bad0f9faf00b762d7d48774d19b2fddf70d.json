@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT \n                sp.id, sp.service_id, sp.package_name, sp.package_description,\n                sp.package_price::TEXT as price_str, sp.package_status, sp.image_id\n            FROM service_packages sp\n            WHERE sp.service_id = ANY($1)\n            ORDER BY sp.service_id, sp.id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "service_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "package_name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "package_description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "price_str",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "package_status",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 6,
+        "name": "image_id",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4Array"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      null,
+      false,
+      true
+    ]
+  },
+  "hash": "4c1a7e2a146c3b2510d0794e13208bad0f9faf00b762d7d48774d19b2fddf70d"
+}

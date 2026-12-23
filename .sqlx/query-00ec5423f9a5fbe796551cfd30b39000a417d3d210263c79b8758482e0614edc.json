@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE chat_request_targets\n            SET response_status = 'expired', responded_at = $3\n            WHERE request_id = $1 AND store_id = $2 AND response_status = 'pending'\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "00ec5423f9a5fbe796551cfd30b39000a417d3d210263c79b8758482e0614edc"
+}

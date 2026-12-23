@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT \n                queue_position,\n                (SELECT COUNT(*) FROM call_queue WHERE store_id = q.store_id AND status = 'queued') as total_in_queue\n            FROM call_queue q\n            WHERE id = $1 AND status = 'queued'\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "queue_position",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "total_in_queue",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "3c3a4032ee575b8b971b769f8ca50f192cc69d5b758220112230fdcd6c320cc5"
+}

@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT m.created_at AS \"created_at!\", m.id AS \"id!\"\n            FROM conversation_read_state rs\n            JOIN messages m ON m.id = rs.last_read_message_id\n            WHERE rs.conversation_id = $1 AND rs.user_id = $2\n            FOR UPDATE OF rs\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "created_at!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 1,
+        "name": "id!",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "6f4636c7094abc21267b3ac2131fdff2465daceb6556a1f18dbf9edb67fd1624"
+}

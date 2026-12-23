@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT l.label_text, sl.assigned_at\n            FROM store_labels sl\n            JOIN labels l ON sl.label_id = l.id\n            WHERE sl.store_id = $1 AND sl.assignment_type = 'automatic' AND sl.is_active = true\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "label_text",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 1,
+        "name": "assigned_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "83e9ef36bb809ab9781f845e65fa11f1054768b3794162629ba02b89128b25d7"
+}

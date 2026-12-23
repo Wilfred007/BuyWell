@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT s.id, s.service_name, s.pricing_type, COALESCE(c.name, 'Uncategorized') as category_name, s.status\n            FROM services s\n            JOIN group_services gs ON s.id = gs.service_id\n            LEFT JOIN user_categories c ON s.category_id = c.id\n            WHERE gs.group_id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "service_name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "pricing_type",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "category_name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 4,
+        "name": "status",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      false
+    ]
+  },
+  "hash": "19370c721d406de13606baf20e3666e103e773bd4dd525746517052e9b2ad6ee"
+}

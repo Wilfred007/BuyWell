@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                SELECT gp.group_id, p.id, p.product_name, p.price::TEXT AS price_str, \n                       p.description, COALESCE(c.name, 'Uncategorized') as category_name, p.status\n                FROM products p\n                JOIN group_products gp ON p.id = gp.product_id\n                LEFT JOIN user_categories c ON p.category_id = c.id\n                WHERE gp.group_id = ANY($1)\n                ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "group_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "product_name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "price_str",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "category_name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 6,
+        "name": "status",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4Array"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      true,
+      null,
+      false
+    ]
+  },
+  "hash": "c58cfcfef8f7b22cde432170cae3225a1e7ad24b07dee938df5141a2eca64e85"
+}

@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                SELECT s.id, s.service_name as name, s.base_price, s.pricing_type, s.store_id, st.owner_id as vendor_id\n                FROM services s\n                JOIN stores st ON s.store_id = st.id\n                WHERE s.id = $1 AND s.status = 'Available'\n                ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "base_price",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 3,
+        "name": "pricing_type",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 4,
+        "name": "store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 5,
+        "name": "vendor_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "c7a385708b911e82f7ca94176814bc3f596cf80cd8e2e2eb4a8068c4940b03d5"
+}

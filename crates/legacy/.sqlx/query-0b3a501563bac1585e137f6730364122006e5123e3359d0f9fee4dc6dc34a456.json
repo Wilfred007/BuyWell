@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT sp.id FROM service_packages sp\n            JOIN services s ON sp.service_id = s.id\n            WHERE sp.id = $1 AND sp.service_id = $2 AND s.store_id = $3\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int4",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "0b3a501563bac1585e137f6730364122006e5123e3359d0f9fee4dc6dc34a456"
+}

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT COUNT(DISTINCT uc.id) as count\n            FROM user_categories uc\n            INNER JOIN products p ON uc.id = p.category_id\n            WHERE p.store_id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "af93b2c455b3c75638fd17c391f7de6be502aed605fad5552f8555935d2f96c6"
+}

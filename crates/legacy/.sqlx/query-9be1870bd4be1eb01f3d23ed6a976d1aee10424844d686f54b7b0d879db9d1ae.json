@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                    INSERT INTO instant_service_extras_groups (\n                        instant_service_message_id, group_id\n                    )\n                    VALUES ($1, $2)\n                    ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9be1870bd4be1eb01f3d23ed6a976d1aee10424844d686f54b7b0d879db9d1ae"
+}

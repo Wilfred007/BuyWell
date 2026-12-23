@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE call_sessions\n            SET dispatch_queue = $2, current_attempt_index = $3\n            WHERE id = $1 AND dispatch_kind = 'bulk'\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e182562ea65207057b258b0994765074944f397411a606e2302b7f793ec32d89"
+}

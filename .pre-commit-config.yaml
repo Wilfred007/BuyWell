@@ -1,0 +1,46 @@
+# Local commit gate: block secrets and enforce formatting before commit.
+#
+# First-time setup on a clean machine:
+#   pipx install pre-commit        # or: pip install pre-commit / brew install pre-commit
+#   pre-commit install             # activate the git hook
+#   pre-commit autoupdate          # pin the `rev`s below to the current released tags
+#   pre-commit run --all-files     # optional one-off sweep of the whole tree
+#
+# The `rev` pins below are starting points — run `pre-commit autoupdate` before
+# first use so they match the latest released tags. gitleaks scans staged
+# content (not .gitignore), so a secret is caught regardless of ignore rules.
+
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.0
+    hooks:
+      - id: gitleaks
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: detect-private-key
+        # Both files only discuss/parse PEM header markers ("BEGIN PRIVATE
+        # KEY") as format documentation — no key material. Verified by hand
+        # (P1-03, 2026-08-02); re-check by hand before widening this list.
+        exclude: ^(README\.md|crates/legacy/src/services/apns_service\.rs)$
+      - id: check-added-large-files
+        args: ["--maxkb=2048"]
+      - id: check-merge-conflict
+
+  - repo: local
+    hooks:
+ # Scoped to the new-stack crates, matching CI
+      # (.github/workflows/ci.yml). `legacy` (kudicall-backend) is excluded
+      # on purpose — it is scheduled for deletion (Phase 16) and is not
+      # rustfmt-clean; `cargo fmt --all` here would block every commit.
+      - id: cargo-fmt
+        name: cargo fmt --check (new-stack crates)
+        entry: >-
+          cargo fmt
+          -p kudicall-common -p kudicall-domain -p kudicall-app
+          -p kudicall-infra -p kudicall-api -p kudicall-server -p xtask
+          -- --check
+        language: system
+        types: [rust]
+        pass_filenames: false

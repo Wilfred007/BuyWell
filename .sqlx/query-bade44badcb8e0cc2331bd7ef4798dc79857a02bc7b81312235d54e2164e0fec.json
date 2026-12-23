@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO product_groups (id, store_id, name, created_at, updated_at) VALUES ($1, $2, 'Add-ons', now(), now())",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bade44badcb8e0cc2331bd7ef4798dc79857a02bc7b81312235d54e2164e0fec"
+}

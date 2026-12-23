@@ -1,0 +1,22 @@
+# Normalise line endings so a checkout on another platform does not produce a
+# whole-file diff. Rust, SQL, and config are all text.
+* text=auto eol=lf
+
+*.rs        text eol=lf diff=rust
+*.sql       text eol=lf
+*.toml      text eol=lf
+*.md        text eol=lf
+*.yml       text eol=lf
+*.yaml      text eol=lf
+Dockerfile  text eol=lf
+*.sh        text eol=lf
+
+# Generated artefacts. They are committed on purpose — the sqlx cache is what
+# lets an offline build type-check queries, and the OpenAPI
+# specs are committed so the diff is visible in review (§9.3). Marking them
+# generated collapses them by default in a pull request so a `sqlx prepare`
+# refresh across 688 files does not bury the change that mattered.
+.sqlx/**            linguist-generated=true
+**/.sqlx/**         linguist-generated=true
+docs/openapi/*.json linguist-generated=true
+Cargo.lock          linguist-generated=true

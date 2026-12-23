@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO chat_assignments (id, conversation_id, store_id, assigned_to, assignment_type, status, assigned_at) VALUES ($1, $2, $3, $4, 'auto', 'active', now())",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0dfd5033fe84f4f5492b8d0b868fd1e28f41ef0feb2fb432cf32c72b3cbf7123"
+}

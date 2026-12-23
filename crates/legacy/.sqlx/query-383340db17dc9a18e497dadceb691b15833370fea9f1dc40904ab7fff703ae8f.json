@@ -1,0 +1,85 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO cart_items (cart_id, product_id, quantity, price, is_service, awaiting_quote)\n            VALUES ($1, $2, $3, $4, false, false)\n            ON CONFLICT (cart_id, product_id)\n            DO UPDATE SET \n                quantity = cart_items.quantity + EXCLUDED.quantity,\n                updated_at = NOW()\n            RETURNING id, cart_id, product_id, service_id, quantity, price, created_at, updated_at, \n                      is_service, awaiting_quote, quoted_price\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "cart_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "product_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "service_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "quantity",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 5,
+        "name": "price",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 6,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "is_service",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 9,
+        "name": "awaiting_quote",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 10,
+        "name": "quoted_price",
+        "type_info": "Numeric"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int4",
+        "Int4",
+        "Numeric"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "383340db17dc9a18e497dadceb691b15833370fea9f1dc40904ab7fff703ae8f"
+}

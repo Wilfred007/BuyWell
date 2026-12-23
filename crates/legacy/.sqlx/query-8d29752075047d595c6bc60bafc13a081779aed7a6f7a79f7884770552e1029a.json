@@ -1,0 +1,118 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT o.id, o.checkout_id, o.user_id, o.store_id, o.store_name, \n               COALESCE(s.logo_image_id, o.store_image) as \"store_image\",\n               o.delivery_address, o.additional_notes, o.currency, o.total_amount,\n               o.status, o.paystack_reference, o.escrow_release_type, o.escrow_release_date,\n               o.created_at, o.updated_at, o.paid_at\n        FROM orders o\n        LEFT JOIN stores s ON o.store_id = s.id\n        WHERE o.store_id = $1\n        ORDER BY o.created_at DESC\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "checkout_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "store_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "store_image",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 6,
+        "name": "delivery_address",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "additional_notes",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "currency",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 9,
+        "name": "total_amount",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 10,
+        "name": "status",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 11,
+        "name": "paystack_reference",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "escrow_release_type",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 13,
+        "name": "escrow_release_date",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 14,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 15,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 16,
+        "name": "paid_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "8d29752075047d595c6bc60bafc13a081779aed7a6f7a79f7884770552e1029a"
+}

@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO device_tokens\n                (id, user_id, platform, token, device_identifier)\n            VALUES ($1, $2, 'android', $3, $4)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "61969f51b1ddefd453391eeb5730ba247ffebcb52da8358357000d7c40202e2c"
+}

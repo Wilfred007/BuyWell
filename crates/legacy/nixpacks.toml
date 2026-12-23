@@ -1,0 +1,32 @@
+# Coolify's nixpacks build auto-detects every binary under src/bin/*.rs and
+# tries to copy each one into the image, but it doesn't parse Cargo.toml's
+# [[bin]] name overrides or required-features gates. clip_embedding_worker.rs
+# is declared there as `clip-embedding-worker` (hyphenated) behind
+# `required-features = ["clip"]`, so a plain `cargo build --release` never
+# produces it under the filename nixpacks guesses, and the auto-generated
+# `cp target/release/clip_embedding_worker bin` step fails the build.
+#
+# This crate ships one binary in production: `kudicall-backend`
+# (`default-run` in Cargo.toml). Everything else under src/bin/ is a one-off
+# admin/maintenance script, not something Coolify needs to build or run.
+# Building and starting explicitly sidesteps nixpacks' auto-discovery for
+# both problems at once.
+#
+# nixpacks' final runtime image only carries forward whatever the build phase
+# copies into ./bin — target/ itself does not survive into the runtime stage
+# (confirmed from the default provider's own generated Dockerfile: it does
+# `mkdir -p bin && cp target/release/<binary> bin` per detected binary before
+# the runtime stage copies just `bin/`). An earlier version of this file
+# pointed `[start]` at `./target/release/kudicall-backend` directly, which
+# built fine but crash-looped the container in production — the path simply
+# didn't exist in the runtime image. Do the same copy nixpacks would have
+# done, then start from `bin/`.
+[phases.build]
+cmds = [
+    "cargo build --release --bin kudicall-backend",
+    "mkdir -p bin",
+    "cp target/release/kudicall-backend bin/",
+]
+
+[start]
+cmd = "./bin/kudicall-backend"

@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO instant_service_messages (\n                id, message_id, conversation_id, store_id,\n                service_name, description, pricing_type, base_price, min_price, max_price,\n                service_image_id, category_name,\n                source_context, call_id, created_by_user_id, handled_by_team_member_id,\n                saved_service_id, status, expires_at, created_at, updated_at\n            )\n            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, 'pending', NOW() + INTERVAL '24 hours', NOW(), NOW())\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Varchar",
+        "Text",
+        "Varchar",
+        "Numeric",
+        "Numeric",
+        "Numeric",
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "df349e266e4ee665320173536a424740496699b14d151945b1c8dddb2e7825c9"
+}

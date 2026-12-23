@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO reconciliation_issues (\n                paystack_reference,\n                local_reference,\n                kind,\n                details\n            )\n            VALUES ($1, $2, $3, $4)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "Varchar",
+        "Varchar",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9cc2d16fb51cb14d2b60531aca370a6942ec07e8437469d83668661ade12dc1a"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE idempotency_keys\n            SET status = 'failed'::idempotency_status,\n                updated_at = now()\n            WHERE user_id = $1\n              AND idempotency_key = $2\n              AND status = 'in_progress'::idempotency_status\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "77e08677da30dbabf6d569f130fd2eb2ac3e9596e2365d0471d8d1099c62ddff"
+}

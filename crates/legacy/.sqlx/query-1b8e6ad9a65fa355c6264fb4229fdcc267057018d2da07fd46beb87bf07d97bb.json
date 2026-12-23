@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT peg.group_id, g.name\n            FROM product_extras_groups peg\n            JOIN groups g ON peg.group_id = g.id\n            WHERE peg.product_id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "group_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "1b8e6ad9a65fa355c6264fb4229fdcc267057018d2da07fd46beb87bf07d97bb"
+}

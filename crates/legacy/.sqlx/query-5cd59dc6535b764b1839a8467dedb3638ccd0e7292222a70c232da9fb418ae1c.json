@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM keyword_favourites WHERE user_id = $1 AND keyword_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5cd59dc6535b764b1839a8467dedb3638ccd0e7292222a70c232da9fb418ae1c"
+}

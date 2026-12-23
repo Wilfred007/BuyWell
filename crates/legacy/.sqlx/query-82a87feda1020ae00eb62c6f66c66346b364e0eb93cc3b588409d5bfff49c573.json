@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                g.id as group_id,\n                g.name as group_name,\n                ipcg.min_selections,\n                ipcg.max_selections\n            FROM instant_product_complimentary_groups ipcg\n            JOIN groups g ON ipcg.group_id = g.id\n            WHERE ipcg.instant_product_message_id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "group_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "group_name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "min_selections",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "max_selections",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "82a87feda1020ae00eb62c6f66c66346b364e0eb93cc3b588409d5bfff49c573"
+}

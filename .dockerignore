@@ -1,0 +1,64 @@
+# Keep the build context small and keep anything gitignored or secret out of
+# the image entirely. cargo-chef and the builder stage only need: the
+# workspace Cargo.toml/Cargo.lock, crates/{common,domain,app,infra,api,server}
+# + their .sqlx caches, xtask, and the root migrations/ directory.
+
+# Build output and VCS
+target/
+**/target/
+.git/
+.github/
+
+# Local working material — never shipped (artifacts/
+# is gitignored working material, not product documentation).
+artifacts/
+
+# graphify knowledge-graph output, wherever it lands
+graphify-out/
+**/graphify-out/
+
+# The legacy crate is its own workspace root (separate Cargo.lock, separate
+# .sqlx cache) and is deliberately excluded from `cargo build --workspace`.
+# The image does not build it and does not need its 193k Cargo.lock or its
+# 474 cached .sqlx query files in the build context.
+crates/legacy/
+
+# Secrets and local env — every secret is supplied at runtime via the
+# container environment, never baked into a layer.
+.env
+.env.*
+*.pem
+*.key
+*.p8
+*.p12
+*.crt
+
+# Editor/OS cruft and unrelated local state
+.idea/
+.vscode/
+.trae/
+.vercel/
+*.swp
+.DS_Store
+**/.DS_Store
+.claude/
+.superpowers/
+typesense-data/
+config/
+pre-migrations/
+
+# Sibling projects and non-Rust toolchains that may sit in a working copy.
+# None are present in a clean clone; excluded so a local checkout of any of
+# them cannot silently inflate the build context or leak into a layer.
+mobile/
+frontend/
+node_modules/
+libtorch/
+venv/
+
+# Docs and repo metadata not needed to compile the binary
+docs/
+README.md
+CLAUDE.md
+*.md
+!crates/**/*.md

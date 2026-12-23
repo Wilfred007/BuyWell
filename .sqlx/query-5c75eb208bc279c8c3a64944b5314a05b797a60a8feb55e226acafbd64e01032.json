@@ -1,0 +1,81 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT sv.id, sv.store_id, s.name AS store_name, sv.name, sv.description,\n                   sv.price_amount, sv.is_active, s.latitude, s.longitude,\n                   COUNT(*) OVER() AS \"total!\"\n            FROM services sv\n            JOIN stores s ON s.id = sv.store_id\n            JOIN keyword_store_assignments ksa ON ksa.store_id = s.id\n            WHERE ksa.keyword_id = $1 AND sv.is_active AND s.status = 'active'\n              AND ($4::NUMERIC IS NULL OR (s.latitude IS NOT NULL AND\n                   (6371 * 2 * asin(sqrt(\n                       power(sin(radians((s.latitude - $4)::DOUBLE PRECISION) / 2), 2) +\n                       cos(radians($4::DOUBLE PRECISION)) *\n                       cos(radians(s.latitude::DOUBLE PRECISION)) *\n                       power(sin(radians((s.longitude - $5)::DOUBLE PRECISION) / 2), 2)\n                   )))::NUMERIC <= $6::NUMERIC))\n            ORDER BY ksa.relevance_score DESC, sv.created_at DESC\n            LIMIT $2 OFFSET $3\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "store_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "price_amount",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 6,
+        "name": "is_active",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 7,
+        "name": "latitude",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 8,
+        "name": "longitude",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 9,
+        "name": "total!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int8",
+        "Int8",
+        "Numeric",
+        "Numeric",
+        "Numeric"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "5c75eb208bc279c8c3a64944b5314a05b797a60a8feb55e226acafbd64e01032"
+}

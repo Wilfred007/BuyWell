@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO services (id, store_id, category_id, name, price_amount) VALUES ($1,$2,$3,'Bridal styling',20000.00)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "09132e795e1e8ade2c8a398aee88837d506e1d4f1e66b10334f13bf85e737679"
+}

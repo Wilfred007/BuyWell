@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE addresses\n            SET full_name = $3, phone_number = $4, address_line = $5, state = $6, city = $7, updated_at = now()\n            WHERE user_id = $1 AND id = $2\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "aeb70dba1de668a8bcb4e1db3beed8f61a81f716b43a76a1ed74e0218b752f35"
+}

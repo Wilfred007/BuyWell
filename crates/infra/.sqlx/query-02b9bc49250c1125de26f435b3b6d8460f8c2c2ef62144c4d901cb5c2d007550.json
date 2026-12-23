@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO idempotency_keys\n            (id, user_id, idempotency_key, endpoint, request_fingerprint, status, expires_at)\n        VALUES ($1, $2, $3, $4, $5, 'in_progress'::idempotency_status,\n                now() + make_interval(hours => $6::int))\n        ON CONFLICT (user_id, idempotency_key) DO NOTHING\n        RETURNING id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "02b9bc49250c1125de26f435b3b6d8460f8c2c2ef62144c4d901cb5c2d007550"
+}

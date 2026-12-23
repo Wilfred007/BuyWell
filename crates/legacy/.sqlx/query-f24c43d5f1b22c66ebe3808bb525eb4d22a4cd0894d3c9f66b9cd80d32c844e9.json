@@ -1,0 +1,79 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT \n                sr.id,\n                sr.user_id,\n                sr.store_id,\n                sr.rating,\n                sr.review_text,\n                sr.review_type,\n                sr.created_at,\n                sr.updated_at,\n                CONCAT(u.first_name, ' ', u.last_name) as \"user_name!\",\n                u.profile_image_id\n            FROM store_reviews sr\n            JOIN users u ON sr.user_id = u.id\n            WHERE sr.store_id = $1\n              AND ($2::TEXT IS NULL OR sr.review_type = $2)\n            ORDER BY sr.created_at DESC\n            LIMIT $3 OFFSET $4\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "rating",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 4,
+        "name": "review_text",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "review_type",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "user_name!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "profile_image_id",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      null,
+      true
+    ]
+  },
+  "hash": "f24c43d5f1b22c66ebe3808bb525eb4d22a4cd0894d3c9f66b9cd80d32c844e9"
+}

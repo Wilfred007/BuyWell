@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                SELECT pcg.product_id, pcg.group_id, pcg.min_selections, pcg.max_selections, g.name\n                FROM product_complimentary_groups pcg\n                JOIN groups g ON pcg.group_id = g.id\n                WHERE pcg.product_id = ANY($1)\n                ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "product_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "group_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "min_selections",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "max_selections",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "name",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4Array"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "2c1053f9db9b388b310fd95f067250fdece32567fcad6caa1609b743b02d1a78"
+}

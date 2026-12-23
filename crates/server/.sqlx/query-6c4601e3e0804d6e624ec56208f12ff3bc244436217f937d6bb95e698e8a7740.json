@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT order_status_updates, promotional_offers, product_alerts,\n                   post_activities, chat_messages, wallet_transactions\n            FROM notification_preferences\n            WHERE user_id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "order_status_updates",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 1,
+        "name": "promotional_offers",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 2,
+        "name": "product_alerts",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 3,
+        "name": "post_activities",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 4,
+        "name": "chat_messages",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 5,
+        "name": "wallet_transactions",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "6c4601e3e0804d6e624ec56208f12ff3bc244436217f937d6bb95e698e8a7740"
+}

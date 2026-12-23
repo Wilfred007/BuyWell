@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT keyword_id as \"keyword_id!\", COUNT(*) as count FROM keyword_public_stores\n                 WHERE keyword_id = ANY($1)\n                 GROUP BY keyword_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "keyword_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "count",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      true,
+      null
+    ]
+  },
+  "hash": "42d73e87f3746916dda18b4d9c3043a7d86e1ed9538975da29e9cfefdba6b953"
+}

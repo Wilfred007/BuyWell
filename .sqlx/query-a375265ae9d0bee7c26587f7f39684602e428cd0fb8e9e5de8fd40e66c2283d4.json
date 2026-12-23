@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE messages SET body = $3, edited_at = $4 WHERE id = $1 AND sender_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a375265ae9d0bee7c26587f7f39684602e428cd0fb8e9e5de8fd40e66c2283d4"
+}

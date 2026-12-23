@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE chat_assignments SET status = 'resolved', resolved_at = NOW(), updated_at = NOW() WHERE id = $1 AND status = 'active' RETURNING conversation_id, assigned_to",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "conversation_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "assigned_to",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "188da27f235c27e48ceb6fd870e79fc3fbeb275af8501b26340f4ea4fff0f406"
+}

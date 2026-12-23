@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE media\n            SET status = $3, url = $4, updated_at = now()\n            WHERE owner_id = $1 AND id = $2\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8d5a7e1c1d9018b609ce78189c3e16633e4f976894c6cc668f36783540dc1a92"
+}

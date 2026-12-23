@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO funding_intents\n                (reference, user_id, amount, currency, status, created_at, expires_at, fulfilled_at)\n            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Numeric",
+        "Varchar",
+        {
+          "Custom": {
+            "name": "funding_intent_status",
+            "kind": {
+              "Enum": [
+                "pending",
+                "fulfilled",
+                "abandoned"
+              ]
+            }
+          }
+        },
+        "Timestamptz",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c7cb43972432f33d2225770d6976298364abbc2c96c4d6eac1ec191e210e1e53"
+}

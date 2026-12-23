@@ -1,0 +1,107 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT ci.*, p.product_name, p.status, s.service_name, \n               sq.quoted_price as validated_quote\n        FROM cart_items ci\n        JOIN carts c ON ci.cart_id = c.id\n        LEFT JOIN products p ON ci.product_id = p.id\n        LEFT JOIN services s ON ci.service_id = s.id\n        LEFT JOIN service_quotes sq ON ci.id = sq.cart_item_id AND sq.customer_id = $1 AND sq.store_id = $2\n        WHERE c.user_id = $1 AND c.store_id = $2\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "cart_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 2,
+        "name": "product_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "quantity",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "price",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 5,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 6,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "service_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 8,
+        "name": "is_service",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 9,
+        "name": "awaiting_quote",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 10,
+        "name": "quoted_price",
+        "type_info": "Numeric"
+      },
+      {
+        "ordinal": 11,
+        "name": "product_name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 12,
+        "name": "status",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 13,
+        "name": "service_name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 14,
+        "name": "validated_quote",
+        "type_info": "Numeric"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "6ab91d9d49168771fd1fbef5e9689e0c9577229e283d572bdde4def4589db78f"
+}

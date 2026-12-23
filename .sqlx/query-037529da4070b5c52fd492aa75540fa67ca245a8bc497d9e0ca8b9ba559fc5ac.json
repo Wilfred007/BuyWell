@@ -1,0 +1,34 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT status AS \"status: DbOutboxStatus\" FROM outbox WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "status: DbOutboxStatus",
+        "type_info": {
+          "Custom": {
+            "name": "outbox_status",
+            "kind": {
+              "Enum": [
+                "pending",
+                "dispatched",
+                "failed",
+                "dead"
+              ]
+            }
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "037529da4070b5c52fd492aa75540fa67ca245a8bc497d9e0ca8b9ba559fc5ac"
+}

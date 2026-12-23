@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT sc.id, sc.name, sc.description,\n                   COALESCE(m.url, sc.icon_url) AS icon_url, scf.created_at,\n                   COUNT(DISTINCT CASE WHEN s.status = 'active'\n                       AND sh.open_time IS NOT NULL\n                       AND LOCALTIME BETWEEN sh.open_time AND sh.close_time\n                       THEN s.id END) AS \"available_store_count!\",\n                   COUNT(DISTINCT CASE WHEN s.status = 'active' THEN s.id END) AS \"total_store_count!\"\n            FROM store_category_favourites scf\n            JOIN store_categories sc ON sc.id = scf.category_id AND sc.is_active\n            LEFT JOIN media m ON m.id = sc.icon_media_id AND m.status = 'ready'\n            LEFT JOIN store_category_assignments sca ON sca.category_id = sc.id\n            LEFT JOIN stores s ON s.id = sca.store_id\n            LEFT JOIN store_hours sh ON sh.store_id = s.id\n                 AND sh.day_of_week = EXTRACT(ISODOW FROM CURRENT_DATE)::SMALLINT - 1\n            WHERE scf.user_id = $1\n            GROUP BY sc.id, m.url, sc.icon_url, scf.created_at\n            ORDER BY scf.created_at DESC\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "icon_url",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 5,
+        "name": "available_store_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "total_store_count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      null,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "306964892a60e57fa620b73904151ee0a3d89b3389d6ee1eadb3811cb554886d"
+}

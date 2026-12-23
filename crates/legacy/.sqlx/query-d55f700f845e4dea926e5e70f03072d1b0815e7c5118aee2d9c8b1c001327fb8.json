@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT \n                sl.assigned_at,\n                COUNT(CASE WHEN usi.interaction_type IN ('store_view', 'product_view') THEN 1 END) as views,\n                COUNT(CASE WHEN usi.interaction_type = 'purchase' THEN 1 END) as conversions,\n                COALESCE(SUM(CASE WHEN usi.interaction_type = 'purchase' THEN usi.interaction_value END), 0) as revenue\n            FROM store_labels sl\n            LEFT JOIN user_store_interactions usi ON usi.store_id = sl.store_id \n                AND usi.last_interaction >= sl.assigned_at\n            WHERE sl.store_id = $1 AND sl.label_id = $2 AND sl.is_active = true\n            GROUP BY sl.assigned_at\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "assigned_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 1,
+        "name": "views",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "conversions",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 3,
+        "name": "revenue",
+        "type_info": "Numeric"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      true,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "d55f700f845e4dea926e5e70f03072d1b0815e7c5118aee2d9c8b1c001327fb8"
+}

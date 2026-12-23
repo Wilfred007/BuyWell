@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE instant_service_offers\n            SET status = $2, responded_at = $3, response_note = $4, updated_at = $5\n            WHERE id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dbc579c21dd1fdceca2cb777e49b450cc5b8ffd77886932d2f7afa6d5f4f0422"
+}

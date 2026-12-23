@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE store_categories\n            SET name = $2, description = $3, icon_media_id = $4, is_active = $5, updated_at = $6,\n                -- Picking or clearing the media icon replaces the carried-over\n                -- URL; otherwise clearing an icon would bring the old one back.\n                icon_url = CASE WHEN $4::uuid IS DISTINCT FROM icon_media_id THEN NULL ELSE icon_url END\n            WHERE id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Uuid",
+        "Bool",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "93f7639866ef26fefc8fc6f3b5d1a6ae84858c00bcbdbccc8af9e4488143e442"
+}

@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# secret.example.yaml is deliberately NOT listed here — it is a template for
+# `SecretString::validated`'s placeholder rejection to catch a forgotten
+# value, never meant to be applied. Generate the real Secret out-of-band
+# (see README.md) and apply it separately, or replace this list's Secret
+# reference with your own generator/overlay.
+resources:
+  - configmap.yaml
+  - migration-job.yaml
+  - deployment.yaml
+  - service.yaml
+  - hpa.yaml
+  - pdb.yaml
+  # Both inert without the matching operator/sidecar installed — see each
+  # file's header comment.
+  - servicemonitor.yaml
+  - grafana-dashboard-configmap.yaml

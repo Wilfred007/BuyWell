@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO service_complimentary_groups (service_id, group_id, min_selections, max_selections, created_at)\n            VALUES ($1, $2, $3, $4, $5)\n            ON CONFLICT (service_id, group_id) DO UPDATE SET\n                min_selections = EXCLUDED.min_selections,\n                max_selections = EXCLUDED.max_selections\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Int4",
+        "Int4",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ded9545302b0b41fe8278fff6ab85e2808116d7ff43ed7750c3f8a84a5e47a3e"
+}

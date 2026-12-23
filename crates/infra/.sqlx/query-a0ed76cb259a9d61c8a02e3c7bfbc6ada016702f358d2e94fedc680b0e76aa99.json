@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO store_team_members (store_id, user_id, role, created_at) VALUES ($1, $2, 'owner', now())",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a0ed76cb259a9d61c8a02e3c7bfbc6ada016702f358d2e94fedc680b0e76aa99"
+}

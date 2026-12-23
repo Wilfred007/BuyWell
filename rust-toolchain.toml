@@ -1,0 +1,4 @@
+[toolchain]
+# Pinned to the installed stable; floor is 1.88 (Actix 4.13 MSRV).
+channel = "1.92.0"
+components = ["rustfmt", "clippy"]

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.category_id FROM user_product_interactions upi \n             JOIN products p ON p.id = upi.product_id \n             WHERE upi.user_id = $1 AND upi.interaction_type IN ('view', 'purchase') \n             GROUP BY p.category_id \n             ORDER BY MAX(upi.last_interaction) DESC LIMIT 10",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "category_id",
+        "type_info": "Int4"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c82e3e83640ab5a8a720cde458159d315eb7875e34d1f69a55be58f827630c76"
+}

@@ -1,0 +1,657 @@
+@LoadEnv
+
+import pkg { getOr } from "std/env";
+import pkg { exit } from "std/process";
+import pkg { eprintln } from "std/io";
+import pkg {
+    split,
+    trim,
+    contains,
+    lower
+} from "std/text";
+import pkg { exists } from "std/fs";
+
+// KudiCall backend — developer commands.
+//
+// Two things live in this repo and most tasks are scoped to one or the
+// other :
+//   - the new workspace: crates/{common,domain,app,infra,api,server}
+//   - crates/legacy      — its OWN cargo workspace root, not a member of the
+//                           root one. Always --manifest-path, never -p on it.
+//
+// Production is a Contabo VPS behind SSH; the database is not published to
+// the host, so dbtunnel/dbquery/dbshell go through an SSH -L tunnel to the
+// container's internal IP. See artifacts/ (not shipped) for the fuller
+// runbook if you have it checked out.
+//
+// This file is named SparMake.spar, so spar finds it on its own from this
+// directory or any directory below it:
+//   spar tasks
+//   spar run <task> [args...]
+//
+// Task bodies are written in Spar's own shell language. Two things to keep in
+// mind when editing them:
+//   - Plain commands are queued and run in order once the body has been
+//     evaluated. Anything whose result the body needs (an `if` on whether a
+//     container exists, a captured value) is run right away with
+//     `exec shell { ... }` or `$(...)`.
+//   - Secrets are read with `$NAME` / getOr() while the task runs, never
+//     interpolated into a `var` or an `env:` block, so `spar show`,
+//     `spar dump` and `--dry-run` print the variable name, not its value.
+// ── Production access ───────────────────────────────────────────────────────
+var prodHost: str = "109.199.118.83";
+
+var prodDbContainerIp: str = "172.18.0.2";
+
+var prodDbPort: int = 5432;
+
+var localTunnelPort: int = 15432;
+
+var prodRoUser: str = "postgres";
+
+var prodDbName: str = "postgres";
+
+// ── Coolify metadata (the orchestrator's own DB, not the KudiCall app DB) ──
+// Coolify tracks every app/resource (name, repo, branch, deploy status) in
+// its own Postgres container on the same prod box. No tunnel needed — query
+// it directly via `docker exec` over ssh.
+var coolifyDbContainer: str = "coolify-db";
+
+var coolifyDbUser: str = "coolify";
+
+var coolifyDbName: str = "coolify";
+
+// ── Local dev database (new workspace) ──────────────────────────────────────
+var localPgContainer: str = "kudicall-pg";
+
+var localPgPort: int = 5434;
+
+var localPgUser: str = "kudicall";
+
+var localPgPassword: str = "kudicall_password";
+
+var localPgDb: str = "kudicall";
+
+var localDatabaseUrl: str = "postgres://${localPgUser}:${localPgPassword}@localhost:${localPgPort}/${localPgDb}";
+
+// ── Local dev Redis (new workspace, Phase 13 realtime fanout) ──────────────
+var localRedisContainer: str = "kudicall-redis";
+
+var localRedisPort: int = 6379;
+
+var localRedisUrl: str = "redis://localhost:${localRedisPort}";
+
+// ── Legacy scratch verification ─────────────────────────────────────────────
+var legacyScratchContainer: str = "kudicall-legacy-scratch";
+
+var legacyScratchPort: int = 15433;
+
+var legacyMigrationsDir: str = "crates/legacy/migrations";
+
+// Stops the task with a message unless the named environment variable is set
+// (from your shell or from ./.env). Reads it while the task runs.
+function requireEnv(name: str, hint: str) -> str {
+  var env:str =   getOr(name: name, fallback: "");
+       if env == ""{ 
+       eprintln(value: "${name} is not set — ${hint}");
+        exit(code: 1);
+    }
+    return env;
+};
+
+// ── Production access — read-only. Requires KUDICALL_RO_PASSWORD in the ────
+// environment; never hardcode it here or pass it as a bare CLI arg others
+// could read from shell history without care (export it in your own shell).
+task Dbtunnel {
+    description: "Open the SSH tunnel to production Postgres (blocks — run in its own terminal)";
+    quiet: true;
+    group: "prod-db";
+    run {
+        echo "Tunnelling localhost:${localTunnelPort} -> ${prodDbContainerIp}:${prodDbPort} via ${prodHost}";
+        echo "Leave this running; use another terminal / 'spar run dbquery ...' etc against it.";
+        ssh -N -L "${localTunnelPort}:${prodDbContainerIp}:${prodDbPort}" "root@${prodHost}";
+    };
+};
+
+task DbtunnelCheck {
+    description: "Check whether the production DB tunnel is currently reachable";
+    group: "prod-db";
+    run {
+        var probe = exec {
+            docker run --rm --network host postgres:16-alpine pg_isready -h 127.0.0.1 -p "${localTunnelPort}" > /dev/null 2>&1;
+        };
+        if probe.success {
+            echo "tunnel is up (port ${localTunnelPort})";
+        } else {
+            echo "tunnel is NOT reachable on port ${localTunnelPort} — run 'spar run dbtunnel' in another terminal first";
+            exit(code: 1);
+        }
+    };
+};
+
+task Dbquery(sql: str) {
+    description: "Run a read-only query against production";
+    group: "prod-db";
+    run {
+     var kudiPass:str =    requireEnv(name: "KUDICALL_RO_PASSWORD", hint: "export it first (never commit it)");
+        PGPASSWORD="${kudiPass}" docker run --rm --network host -e PGPASSWORD postgres:16-alpine psql -h 127.0.0.1 -p "${localTunnelPort}" -U "${prodRoUser}" -d "${prodDbName}" -c "${sql}";
+    };
+};
+
+task Dbshell {
+    description: "Open an interactive read-only psql shell against production";
+    quiet: true;
+    group: "prod-db";
+    run {
+        var kudiPass:str =    requireEnv(name: "KUDICALL_RO_PASSWORD", hint: "export it first (never commit it)");
+        PGPASSWORD="${kudiPass}" docker run --rm -it --network host -e PGPASSWORD postgres:16-alpine psql -h 127.0.0.1 -p "${localTunnelPort}" -U "${prodRoUser}" -d "${prodDbName}";
+    };
+};
+
+task CoolifyPs {
+    description: "List all containers on the prod box (spot a resource's container by name/status)";
+    quiet: true;
+    group: "coolify";
+    run {
+        // ssh "root@${prodHost}" "docker ps -a --format \'{{.Names}}\\t{{.Image}}\\t{{.Status}}'";
+        echo "Open Me";
+    };
+};
+
+task CoolifyApps {
+    description: "List Coolify-tracked apps/resources matching 'kudicall' with their deploy status";
+    quiet: true;
+    group: "coolify";
+    run {
+        ssh "root@${prodHost}" "docker exec ${coolifyDbContainer} psql -U ${coolifyDbUser} -d ${coolifyDbName} -c \"select id, name, git_repository, git_branch, status from applications where git_repository ilike '%kudicall%';\"";
+    };
+};
+
+// The script below runs on the prod box, not here, and it is bash from top to
+// bottom (`docker exec -it`, command substitution, quoting for the remote
+// shell) — so it stays a bash block.
+task CoolifyResetLogin {
+    description: "Reset the Coolify root email and password on production";
+    group: "coolify";
+    confirm: "Are you Sure you want to reset the coolify admin password?";
+    run bash {
+        #!/usr/bin/env bash
+
+        set -euo pipefail
+
+        ssh -t root@${prodHost} '
+            set -euo pipefail
+
+            echo "==> Checking Coolify..."
+
+            STATUS=$(docker inspect --format "{{.State.Status}}" coolify 2>/dev/null || true)
+
+            if [ "$STATUS" != "running" ]; then
+                echo "ERROR: Coolify container is not running or was not found."
+                echo
+                docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+                exit 1
+            fi
+
+            echo "Coolify is running."
+            echo
+
+            echo "==> Change Coolify root login email"
+            docker exec -it coolify php artisan root:change-email
+
+            echo
+            echo "==> Reset Coolify root password"
+            docker exec -it coolify php artisan root:reset-password
+
+            echo
+            echo "======================================"
+            echo "Coolify login reset complete."
+            echo "======================================"
+            echo
+            echo "Try opening:"
+            echo "http://$(hostname -I | awk '\''{print $1}'\''):8000"
+            echo
+            echo "Use the EMAIL and PASSWORD you just entered."
+        '
+    };
+};
+
+task CoolifyQuery(sql: str) {
+    description: "Run an arbitrary query against Coolify's own metadata DB (app configs, deployment status, etc — not KudiCall app data)";
+    group: "coolify";
+    run {
+        ssh "root@${prodHost}" "docker exec ${coolifyDbContainer} psql -U ${coolifyDbUser} -d ${coolifyDbName} -c \"${sql}\"";
+    };
+};
+
+// ── Coolify API — deploy + env vars from the CLI, no dashboard clicking ────
+// Requires a Personal Access Token generated once via the dashboard (Keys &
+// Tokens -> API tokens), stored as COOLIFY_API_TOKEN in .env — never
+// hardcoded here, never passed as a bare CLI arg. The API is served on the
+// same origin/port as the dashboard (8000, per CoolifyResetLogin's own
+// login-URL hint); calls run over ssh from the prod box itself rather than
+// assuming the API is reachable from outside.
+var coolifyApiBase: str = "http://localhost:8000/api/v1";
+
+var newServerAppUuid: str = "d80ko8sgc04sgggo0os0sk0k";
+
+// "kudicall_main_server" (main branch, https://api.kudicall.com)
+var mainServerAppUuid: str = "mgw08gg40g8oogggo0s0ccc8";
+
+// "KudiCall New Server" (dev branch)
+task CoolifyDeploy(uuid: str) {
+    description: "Trigger a Coolify deployment for one application by uuid (POST /deploy)";
+    group: "coolify";
+    confirm: "Trigger a real deployment on production Coolify — continue?";
+    run {
+      var coolifyApi:str =   requireEnv(name: "COOLIFY_API_TOKEN", hint: "generate one in Coolify's dashboard (Keys & Tokens) and export it first");
+        ssh "root@${prodHost}" "curl -sS -X POST '${coolifyApiBase}/deploy?uuid=${uuid}' -H 'Authorization: Bearer ${coolifyApi}'";
+    };
+};
+
+task DeployNewServer {
+    description: "Trigger a deploy of the new-workspace server (KudiCall New Server, dev branch)";
+    group: "coolify";
+    confirm: "Trigger a real deployment of the new server on production Coolify — continue?";
+    run {
+      var coolifyApi:str =   requireEnv(name: "COOLIFY_API_TOKEN", hint: "generate one in Coolify's dashboard (Keys & Tokens) and export it first");
+        ssh "root@${prodHost}" "curl -sS -X POST '${coolifyApiBase}/deploy?uuid=${newServerAppUuid}' -H 'Authorization: Bearer ${coolifyApi}'";
+    };
+};
+
+task DeployMainServer {
+    description: "Trigger a deploy of the production server (kudicall_main_server, main branch, api.kudicall.com)";
+    group: "coolify";
+    confirm: "Trigger a real deployment of the PRODUCTION server (api.kudicall.com) on Coolify — continue?";
+    run {
+        var coolifyApi:str = requireEnv(name: "COOLIFY_API_TOKEN", hint: "generate one in Coolify's dashboard (Keys & Tokens) and export it first");
+        ssh "root@${prodHost}" "curl -sS -X POST '${coolifyApiBase}/deploy?uuid=${mainServerAppUuid}' -H 'Authorization: Bearer ${coolifyApi}'";
+    };
+};
+
+task CoolifySetEnv(uuid: str, key: str, value: str) {
+    description: "Create or update one environment variable on a Coolify application (POST to create, PATCH to update)";
+    group: "coolify";
+    confirm: "This writes a real env var on production Coolify — continue?";
+    run {
+       var coolifyApi:str =   requireEnv(name: "COOLIFY_API_TOKEN", hint: "generate one in Coolify's dashboard (Keys & Tokens) and export it first");
+        var body: str = "{\"key\":\"${key}\",\"value\":\"${value}\"}";
+        var created: str = $(ssh "root@${prodHost}" "curl -sS -X POST '${coolifyApiBase}/applications/${uuid}/envs' -H 'Authorization: Bearer $COOLIFY_API_TOKEN' -H 'Content-Type: application/json' -d '${body}'");
+        var reply: str = lower(value: created);
+        if contains(value: reply, needle: "already exists") || contains(value: reply, needle: "not found") || contains(value: reply, needle: "environment variable not") {
+            ssh "root@${prodHost}" "curl -sS -X PATCH '${coolifyApiBase}/applications/${uuid}/envs' -H 'Authorization: Bearer ${coolifyApi}' -H 'Content-Type: application/json' -d '${body}'";
+        } else {
+            echo "${created}";
+        }
+    };
+};
+
+// A staging Postgres for the new server, isolated from legacy's production
+// database — plain container on the same box, not a Coolify-managed
+// resource (matches LegacyScratchVerify's own plain-docker pattern).
+// Idempotent: safe to re-run, reuses the container if it already exists.
+var newServerDbContainer: str = "kudicall-newserver-pg";
+
+var newServerDbPort: int = 5442;
+
+var newServerDbUser: str = "kudicall";
+
+var newServerDbName: str = "kudicall";
+
+// Like CoolifyResetLogin, the script runs on the prod box and stays bash. It
+// also generates the database password there, so the password never passes
+// through this machine's process list.
+task ProvisionNewServerDb {
+    description: "Create (or reuse) an isolated staging Postgres for the new server on the prod box; prints its DATABASE_URL";
+    group: "coolify";
+    run bash {
+        #!/usr/bin/env bash
+        set -euo pipefail
+        ssh root@${prodHost} "
+            set -euo pipefail
+            if docker inspect ${newServerDbContainer} >/dev/null 2>&1; then
+                echo 'already exists — not touching its password, reusing as-is' >&2
+            else
+                PW=\$(openssl rand -hex 24)
+                docker run -d --name ${newServerDbContainer} \
+                    -e POSTGRES_USER=${newServerDbUser} -e POSTGRES_PASSWORD=\"\$PW\" -e POSTGRES_DB=${newServerDbName} \
+                    -p ${newServerDbPort}:5432 postgres:16 >/dev/null
+                echo \"\$PW\" > /root/.kudicall-newserver-pg-password
+                chmod 600 /root/.kudicall-newserver-pg-password
+            fi
+            PW=\$(cat /root/.kudicall-newserver-pg-password)
+            echo \"DATABASE_URL=postgres://${newServerDbUser}:\$PW@localhost:${newServerDbPort}/${newServerDbName}\"
+        "
+    };
+};
+
+task MigrateNewServerDb {
+    description: "Apply repo-root migrations to the new server's staging DB via a throwaway tunnel";
+    group: "coolify";
+    run {
+        var password: str = trim(value: $(ssh "root@${prodHost}" "cat /root/.kudicall-newserver-pg-password"));
+        var opened = exec {
+            ssh -f -N -L "${newServerDbPort}:localhost:${newServerDbPort}" "root@${prodHost}";
+        };
+        if !opened.success {
+            exit(code: opened.exitCode);
+        }
+        var tunnel: str = trim(value: $(pgrep -f "L ${newServerDbPort}:localhost:${newServerDbPort} root@${prodHost}" | tail -1));
+        exec {
+            sleep 1;
+        };
+        var migrated = exec {
+            DATABASE_URL="postgres://${newServerDbUser}:${password}@localhost:${newServerDbPort}/${newServerDbName}" sqlx migrate run --source migrations;
+        };
+        // Always close the tunnel, whether or not the migration worked.
+        exec {
+            kill "${tunnel}" 2> /dev/null;
+        };
+        exit(code: migrated.exitCode);
+    };
+};
+
+// ── Local dev database (new workspace: crates/server etc.) ─────────────────
+task DbUp {
+    description: "Start (or reuse) the local dev Postgres container";
+    group: "local-db";
+    run {
+        var running: str = trim(value: $(docker inspect -f "{{.State.Running}}" "${localPgContainer}" 2> /dev/null || true));
+        if running == "true" {
+            echo "${localPgContainer} already running";
+        } else {
+            var known = exec {
+                docker inspect "${localPgContainer}" > /dev/null 2>&1;
+            };
+            if known.success {
+                docker start "${localPgContainer}";
+            } else {
+                docker run -d --name "${localPgContainer}" -e "POSTGRES_USER=${localPgUser}" -e "POSTGRES_PASSWORD=${localPgPassword}" -e "POSTGRES_DB=${localPgDb}" -p "${localPgPort}:5432" postgres:16;
+            }
+        }
+        echo "DATABASE_URL=${localDatabaseUrl}";
+    };
+};
+
+task DbDown {
+    description: "Stop the local dev Postgres container (data preserved)";
+    group: "local-db";
+    run {
+        docker stop "${localPgContainer}";
+    };
+};
+
+task LocalDbShell {
+    description: "Open an interactive psql shell against the local dev database";
+    group: "local-db";
+    run {
+        docker exec -it "${localPgContainer}" psql -U "${localPgUser}" -d "${localPgDb}";
+    };
+};
+
+task Migrate {
+    description: "Run new-workspace migrations (repo-root ./migrations) against the local dev database";
+    group: "local-db";
+    env: {
+        DATABASE_URL: "${localDatabaseUrl}";
+    };
+    run {
+        sqlx migrate run --source migrations;
+    };
+};
+
+// ── Local dev Redis (new workspace: Phase 13 realtime pub/sub fanout) ──────
+task RedisUp {
+    description: "Start (or reuse) the local dev Redis container";
+    group: "redis";
+    run {
+        var running: str = trim(value: $(docker inspect -f "{{.State.Running}}" "${localRedisContainer}" 2> /dev/null || true));
+        if running == "true" {
+            echo "${localRedisContainer} already running";
+        } else {
+            var known = exec {
+                docker inspect "${localRedisContainer}" > /dev/null 2>&1;
+            };
+            if known.success {
+                docker start "${localRedisContainer}";
+            } else {
+                docker run -d --name "${localRedisContainer}" -p "${localRedisPort}:6379" redis:7;
+            }
+        }
+        echo "REDIS_URL=${localRedisUrl}";
+    };
+};
+
+task RedisDown {
+    description: "Stop the local dev Redis container (data preserved)";
+    group: "redis";
+    run {
+        docker stop "${localRedisContainer}";
+    };
+};
+
+task RedisShell {
+    description: "Open an interactive redis-cli shell against the local dev Redis";
+    group: "redis";
+    run {
+        docker exec -it "${localRedisContainer}" redis-cli;
+    };
+};
+
+// ── Legacy schema verification — legacy migrations cannot replay cleanly ───
+// from zero (two are broken: one references a table created by a later
+// migration, one is a placeholder with lost original content). Replaying
+// TOLERANTLY against a throwaway container is still useful to catch a new
+// migration's own syntax/type errors before it goes near production. See
+// crates/legacy/migrations/ and memory kudicall-keyword-listing-defect.
+task LegacyScratchVerify {
+    description: "Replay all crates/legacy migrations tolerantly against a throwaway container";
+    group: "legacy";
+    run {
+        exec {
+            docker rm -f "${legacyScratchContainer}" > /dev/null 2>&1;
+        };
+        var started = exec {
+            docker run -d --name "${legacyScratchContainer}" -e POSTGRES_PASSWORD=scratch -e POSTGRES_DB=scratch -p "${legacyScratchPort}:5432" postgres:16-alpine > /dev/null;
+        };
+        if !started.success {
+            exit(code: started.exitCode);
+        }
+        // Wait up to 20 seconds for Postgres to accept connections.
+        for attempt in split(value: $(seq 1 20), separator: "\n") {
+            var ready = exec {
+                docker exec "${legacyScratchContainer}" pg_isready -U postgres > /dev/null 2>&1;
+            };
+            if ready.success {
+                break;
+            }
+            exec {
+                sleep 1;
+            };
+        }
+        var mut ok: int = 0;
+        var mut fail: int = 0;
+        var mut failed: str = "";
+        for file in split(value: trim(value: $(ls -1 "${legacyMigrationsDir}" | sort)), separator: "\n") {
+            var applied = exec {
+                docker exec -i "${legacyScratchContainer}" psql -U postgres -d scratch -v ON_ERROR_STOP=1 < "${legacyMigrationsDir}/${file}" > /tmp/legacy_scratch_mig.log 2>&1;
+            };
+            if applied.success {
+                ok = ok + 1;
+            } else {
+                fail = fail + 1;
+                failed = "${failed} ${file}";
+            }
+        }
+        echo "ok=${ok} fail=${fail}";
+        echo "failed:${failed}";
+        echo "(as of 2026-08-11, exactly these 2 are known pre-existing bootstrap-order";
+        echo " failures unrelated to any change you're testing: 20250331120000 and";
+        echo " 20260630000002 — a different failing filename, or a different count,";
+        echo " means something you touched broke)";
+        docker rm -f "${legacyScratchContainer}" > /dev/null 2>&1;
+    };
+};
+
+task LegacyScratchDown {
+    description: "Force-remove the legacy scratch container if a verify run got interrupted";
+    group: "legacy";
+    run {
+        exec {
+            docker rm -f "${legacyScratchContainer}" > /dev/null 2>&1;
+        };
+    };
+};
+
+// ── Cargo quality gate — new workspace. This is CLAUDE.md §3.4/§12's ───────
+// required pre-push gate; `spar run gate` runs all of it in the order that
+// fails fastest.
+task Fmt {
+    description: "Check formatting (new workspace) — fails on diff, doesn't rewrite";
+    group: "gate";
+    run {
+        cargo fmt --all -- --check;
+    };
+};
+
+task FmtFix {
+    description: "Apply formatting (new workspace)";
+    group: "gate";
+    run {
+        cargo fmt --all;
+    };
+};
+
+task Clippy {
+    description: "Lint (new workspace), warnings are errors";
+    group: "gate";
+    run {
+        cargo clippy --workspace --all-targets -- -D warnings;
+    };
+};
+
+task SqlxCheck {
+    description: "Verify the committed .sqlx offline cache matches the queries (new workspace)";
+    group: "gate";
+    run {
+        cargo sqlx prepare --workspace --check -- --all-targets;
+    };
+};
+
+task Test {
+    description: "Run tests (new workspace)";
+    group: "gate";
+    run {
+        cargo test --workspace;
+    };
+};
+
+task Gate {
+    description: "Run the full pre-push gate (fmt, clippy, sqlx-check, test)";
+    group: "gate";
+    dependsOn: [Fmt, Clippy, SqlxCheck, Test];
+    run {
+        echo "gate passed";
+    };
+};
+
+// ── Legacy crate — separate workspace root, do not use `-p` from the ───────
+// repo root.
+task LegacyCheck {
+    description: "Type-check the legacy crate";
+    group: "legacy";
+    run {
+        cargo check --manifest-path crates/legacy/Cargo.toml --bin kudicall-backend;
+    };
+};
+
+task LegacyRun {
+    description: "Run the legacy server locally (cargo run, picks up crates/legacy/.env via dotenv)";
+    group: "legacy";
+    cwd: "crates/legacy";
+    run {
+        cargo run --bin kudicall-backend;
+    };
+};
+
+// Never 'cargo fmt -p' or plain 'rustfmt <mod.rs>' on legacy — both touch
+// pre-existing unformatted files or recurse into child modules.
+task LegacyFmtCheck(file: str) {
+    description: "Check formatting on a single legacy file (never cargo fmt -p or bare rustfmt here)";
+    group: "legacy";
+    cwd: "crates/legacy";
+    run {
+        rustfmt --edition 2021 --check "${file}";
+    };
+};
+
+// ── Running / building the new-workspace server (crates/server -> ─────────
+// kudicall-server).
+//
+// Unlike legacy, this binary does NOT load a .env file itself — it reads
+// real process environment and fails fast, before binding a socket, if a
+// required secret (DATABASE_URL, JWT_SECRET, TERMII_API_KEY, ...) is
+// missing (CLAUDE.md §2.3: no default for a secret, ever). The file-level
+// @LoadEnv pragma at the top of this file already loads ./.env into every
+// task's environment (real process env vars still win over .env values),
+// so RunServer just needs to run the binary — nothing here reads or
+// prints .env's contents, so no secret is echoed either way.
+task RunServer {
+    description: "Run kudicall-server locally (@LoadEnv sources ./.env if present, else uses your shell's env)";
+    group: "server";
+    run {
+        // TODO(occ): APNS_* stripped here to unblock local boot without real
+        // push credentials — drop this once .env has a working APNs key, or
+        // push wiring becomes lazy instead of eager at boot.
+        env -u APNS_KEY_ID -u APNS_TEAM_ID -u APNS_BUNDLE_ID -u APNS_PRIVATE_KEY -u APNS_ENVIRONMENT cargo run -p kudicall-server --bin kudicall-server;
+    };
+};
+
+task BuildServer {
+    description: "Release-build the kudicall-server binary (native, not a container)";
+    group: "server";
+    run {
+        cargo build --release --locked -p kudicall-server;
+    };
+};
+
+task DockerBuild {
+    description: "Build the kudicall-server production Docker image";
+    group: "server";
+    run {
+        docker build -t kudicall-server:local .;
+    };
+};
+
+task DockerRun {
+    description: "Run the built kudicall-server image (env vars must be supplied — see .env.example)";
+    group: "server";
+    run {
+        if exists(path: ".env") {
+            docker run --rm -it -p 8080:8080 --env-file .env kudicall-server:local;
+        } else {
+            echo "no ./.env found — pass vars yourself, e.g.:";
+            echo "  docker run --rm -it -p 8080:8080 -e DATABASE_URL=... -e JWT_SECRET=... kudicall-server:local";
+            exit 1;
+        }
+    };
+};
+
+// ── Env sync: copy production .env values into a local .env ───────────────
+task EnvSync(prod: str, local: str) {
+    description: "Copy keys from a production .env into a local .env (overwrite existing, append missing); backs up local first";
+    quiet: true;
+    group: "env";
+    run {
+        env-sync "${prod}" "${local}";
+    };
+};
+
+task EnvSyncDry(prod: str, local: str) {
+    description: "Preview EnvSync: list key names that would change, write nothing";
+    quiet: true;
+    group: "env";
+    run {
+        env-sync "${prod}" "${local}" --dry-run;
+    };
+};

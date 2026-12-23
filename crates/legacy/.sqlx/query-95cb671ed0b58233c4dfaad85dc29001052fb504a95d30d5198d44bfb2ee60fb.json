@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE products \n        SET needs_typesense_sync = false,\n            last_synced_at = NOW()\n        WHERE id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "95cb671ed0b58233c4dfaad85dc29001052fb504a95d30d5198d44bfb2ee60fb"
+}

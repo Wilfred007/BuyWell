@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE call_sessions SET\n                intent_type = $2, request_description = $3, urgency_level = $4,\n                is_one_time = $5, location_type = $6, frequency_type = $7, request_images = $8\n            WHERE channel_id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Bool",
+        "Text",
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c2814896ed4bb541f87a2f4ac0b2e9679383d96dbe2a349e8e07a9a07523f06a"
+}

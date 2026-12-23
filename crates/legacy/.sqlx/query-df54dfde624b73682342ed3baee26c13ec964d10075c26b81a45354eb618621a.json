@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                        SELECT final_price\n                        FROM service_quotes\n                        WHERE cart_item_id = $1 AND customer_id = $2 AND store_id = $3\n                        ORDER BY updated_at DESC\n                        LIMIT 1\n                        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "final_price",
+        "type_info": "Numeric"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "df54dfde624b73682342ed3baee26c13ec964d10075c26b81a45354eb618621a"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO product_likes (product_id, user_id, created_at) VALUES ($1,$2,'2026-01-01T00:00:00Z')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1ff2b8ea25928d8a866ce570792fa824c9343fdd122b4f0f031679edd04bbe90"
+}

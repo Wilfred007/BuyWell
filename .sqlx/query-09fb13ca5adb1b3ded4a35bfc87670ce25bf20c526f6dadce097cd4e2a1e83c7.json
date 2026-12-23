@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO conversation_read_state (conversation_id, user_id, last_read_message_id, read_at)\n             VALUES ($1, $2, $3, now())",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "09fb13ca5adb1b3ded4a35bfc87670ce25bf20c526f6dadce097cd4e2a1e83c7"
+}

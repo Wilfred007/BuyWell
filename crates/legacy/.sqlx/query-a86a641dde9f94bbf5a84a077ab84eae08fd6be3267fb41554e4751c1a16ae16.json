@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT \n                store_id,\n                COUNT(*) as review_count,\n                AVG(rating) as avg_rating,\n                COUNT(*) FILTER (WHERE rating = 5.0) as five_star,\n                COUNT(*) FILTER (WHERE rating = 4.0 OR rating = 4.5) as four_star,\n                COUNT(*) FILTER (WHERE rating = 3.0 OR rating = 3.5) as three_star,\n                COUNT(*) FILTER (WHERE rating = 2.0 OR rating = 2.5) as two_star,\n                COUNT(*) FILTER (WHERE rating = 1.0 OR rating = 1.5) as one_star\n            FROM store_reviews\n            WHERE store_id = ANY($1)\n            GROUP BY store_id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "review_count",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 2,
+        "name": "avg_rating",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 3,
+        "name": "five_star",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "four_star",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "three_star",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "two_star",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 7,
+        "name": "one_star",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "a86a641dde9f94bbf5a84a077ab84eae08fd6be3267fb41554e4751c1a16ae16"
+}

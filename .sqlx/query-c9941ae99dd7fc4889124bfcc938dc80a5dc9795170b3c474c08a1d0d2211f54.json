@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE service_packages\n            SET name = $2, description = $3, price_amount = $4, is_active = $5, image_media_id = $6, updated_at = $7\n            WHERE id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Numeric",
+        "Bool",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c9941ae99dd7fc4889124bfcc938dc80a5dc9795170b3c474c08a1d0d2211f54"
+}

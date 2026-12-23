@@ -1,0 +1,56 @@
+# CODEOWNERS — required reviewers by path.
+#
+# Owner: @oraclevs. Swap for an org team (e.g. @KudiCall/backend) once review
+# load should be shared. Only takes effect with branch protection enabled.
+# Later entries win over earlier ones, so money-critical paths stay at the
+# bottom.
+#
+# Paths here are the WORKSPACE layout (crates/*). The pre-split layout was
+# `/src/...`; entries against those paths match nothing and silently drop the
+# money-path review requirement. If a crate moves, this file moves with it.
+
+# Default: everything is owned by the repository owner.
+*                                       @oraclevs
+
+# CI gates and shipped documentation.
+/.github/                               @oraclevs
+/.pre-commit-config.yaml                @oraclevs
+/deny.toml                              @oraclevs
+/docs/                                  @oraclevs
+/Dockerfile                             @oraclevs
+
+# Schema. A migration cannot be edited once applied, so review
+# happens before the merge or not at all.
+/migrations/                            @oraclevs
+/crates/legacy/migrations/              @oraclevs
+
+# Money primitives. Money is Decimal plus a Currency; a change here changes
+# every balance in the system.
+/crates/common/src/money/               @oraclevs
+
+# Money-critical surfaces in the new stack.
+/crates/domain/src/wallet/              @oraclevs
+/crates/domain/src/payment/             @oraclevs
+/crates/app/src/wallet/                 @oraclevs
+/crates/app/src/payment/                @oraclevs
+/crates/infra/src/postgres/wallet/      @oraclevs
+/crates/infra/src/paystack/             @oraclevs
+/crates/infra/src/monnify/              @oraclevs
+/crates/api/src/user/wallet/            @oraclevs
+# Provider callbacks move money on an unauthenticated route; the signature
+# check is the only thing standing between a POST and a credited balance.
+/crates/api/src/webhook/                @oraclevs
+
+# Money-critical surfaces still live in the legacy monolith until Phase 16
+# retires it. These handle real traffic today.
+/crates/legacy/src/handlers/wallet_handler.rs      @oraclevs
+/crates/legacy/src/handlers/payment_handler.rs     @oraclevs
+/crates/legacy/src/handlers/chat_money_handler.rs  @oraclevs
+/crates/legacy/src/services/wallet_service.rs      @oraclevs
+/crates/legacy/src/services/wallet_event_service.rs @oraclevs
+/crates/legacy/src/services/escrow_service.rs      @oraclevs
+/crates/legacy/src/services/contribution_service.rs @oraclevs
+/crates/legacy/src/services/pending_checkout_service.rs @oraclevs
+/crates/legacy/src/services/monnify.rs             @oraclevs
+/crates/legacy/src/services/paystack.rs            @oraclevs
+/crates/legacy/src/jobs/                           @oraclevs

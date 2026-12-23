@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # Use the committed .sqlx caches; no live database needed to compile.
+  SQLX_OFFLINE: "true"
+  # sccache (P17-05): caches individual compilation units by content hash in
+  # the GitHub Actions cache, on top of Swatinem/rust-cache's ~/.cargo and
+  # target/ caching below. The two are complementary, not redundant — rust-
+  # cache is keyed on Cargo.lock and gets evicted whenever it changes;
+  # sccache's per-object cache survives that and still hits.
+  SCCACHE_GHA_ENABLED: "true"
+  RUSTC_WRAPPER: "sccache"
+  # The new-stack crates. `legacy` (kudicall-backend)
+  # is deliberately excluded — it is being deleted (Phase 16), stays fmt/
+  # clippy advisory, and is never made blocking.
+  #
+  # Since 2026-08-09 legacy is also excluded from the *workspace itself* and is
+  # its own workspace root, so it is reached by `--manifest-path`, not by `-p`.
+  # Cargo unifies features across a workspace and legacy's sqlx `bigdecimal`
+  # feature made `infra`'s NUMERIC money queries resolve to `BigDecimal`; the
+  # two decimal representations cannot coexist in one feature resolution.
+  # Every legacy step below therefore names its manifest.
+  LEGACY_MANIFEST: --manifest-path crates/legacy/Cargo.toml
+  NEW_STACK_PACKAGES: >-
+    -p kudicall-common
+    -p kudicall-domain
+    -p kudicall-app
+    -p kudicall-infra
+    -p kudicall-api
+    -p kudicall-server
+    -p xtask
+
+jobs:
+  build:
+    name: Build & lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Run sccache-cache
+        uses: mozilla-actions/sccache-action@v0.0.11
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      # Blocking gate: the whole workspace must compile against the
+      # committed .sqlx caches. This is now the six new-stack crates plus
+      # xtask; legacy builds in its own step below.
+      - name: Build — workspace
+        run: cargo build --workspace
+
+      # Legacy is no longer a workspace member, so `--workspace` above does not
+      # cover it. Kept blocking: it is still the deployed binary until the
+      # Phase-16 cutover, and it must not silently stop compiling.
+      - name: Build — legacy
+        run: cargo build ${{ env.LEGACY_MANIFEST }}
+
+      # Blocking for the new-stack crates (P1-12 — verified clippy/fmt-clean
+      # this session). Legacy is formatted/linted too, but only as a
+      # separate advisory step below, so a legacy warning never blocks.
+      - name: Format check — new stack (blocking)
+        run: cargo fmt ${{ env.NEW_STACK_PACKAGES }} -- --check
+
+      - name: Clippy — new stack (blocking)
+        run: cargo clippy ${{ env.NEW_STACK_PACKAGES }} --all-targets -- -D warnings
+
+      # Advisory: legacy is scheduled for deletion (Phase 16) and is not
+      # rustfmt-clean; do not block the gate on it.
+      - name: Format check — legacy (advisory)
+        run: cargo fmt ${{ env.LEGACY_MANIFEST }} -- --check
+        continue-on-error: true
+
+      - name: Clippy — legacy (advisory)
+        run: cargo clippy ${{ env.LEGACY_MANIFEST }} --all-targets
+        continue-on-error: true
+
+      # sccache-action's own `post:` step (dist/show_stats/index.js) prints
+      # hit/miss counts automatically after this job finishes — no separate
+      # stats step needed here.
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Private/org repos require an org licence key set as a repo secret.
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}

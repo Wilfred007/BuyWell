@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO wallet_transactions (\n                user_id, type, amount, status, reference, metadata, source\n            )\n            VALUES ($1, 'credit', $2, 'success', $3, $4, 'escrow_release')\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Float8",
+        "Varchar",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cc14b16c637f11fb766c01ab3c2b586d7f6a0cea6c27c568aa474dd0c79f162d"
+}

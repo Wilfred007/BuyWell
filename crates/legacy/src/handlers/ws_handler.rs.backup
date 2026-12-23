@@ -1,0 +1,3009 @@
+use crate::config::Config;
+use crate::db::DbPool;
+use crate::models::auth::User;
+use crate::models::call::call::{
+    CallFrequencyType, CallIntentType, CallLocationType, CallUrgencyLevel,
+};
+use crate::models::store::notification::NotificationCreateRequest;
+use crate::services::call_queue_service::CallQueueService;
+use crate::services::call_routing_service::CallRoutingService;
+use crate::services::call_service::CallService;
+use crate::services::call_settings_service::CallSettingsService;
+use crate::services::chat_assignment_service::ChatAssignmentService;
+use crate::services::jwt_service::JwtService;
+use crate::services::{ApnsService, FirebaseService, NotificationService};
+use crate::utils::livekit::LiveKitTokenService;
+use crate::utils::ws::get_product_store_id_and_owner_id;
+use actix::{Actor, ActorContext, Addr, AsyncContext, Handler, Message, StreamHandler};
+use actix_web::{web, Error, HttpRequest, HttpResponse};
+use actix_web_actors::ws;
+use dashmap::DashMap;
+use log::{error, info, warn};
+use redis::Client as RedisClient;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use sqlx::Row;
+use std::env;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use uuid::Uuid;
+
+// Import new message handlers
+mod ws_message_handlers;
+use ws_message_handlers::{handle_start_call, handle_update_call_status};
+
+// Shared user connection map: user_id -> Addr<MyWebSocket>
+pub type UserConnMap = Arc<DashMap<String, Addr<MyWebSocket>>>;
+
+// Shared call request map: channel_id -> call_request
+pub type CallRequestMap = Arc<DashMap<String, Option<String>>>;
+
+// Heartbeat interval: send ping every 30 seconds
+const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(30);
+// Client timeout: if no pong received within 60 seconds, disconnect
+const CLIENT_TIMEOUT: Duration = Duration::from_secs(60);
+
+pub struct MyWebSocket {
+    pub user_id: String,
+    pub user_map: UserConnMap,
+    pub call_request_map: CallRequestMap,
+    pub call_service: web::Data<Arc<CallService>>,
+    pub db_pool: web::Data<DbPool>,
+    pub redis: web::Data<RedisClient>, // Added for Firebase notifications
+    pub config: web::Data<Config>,     // Added to access Cloudflare delivery URL for profile images
+    pub assignment_service: web::Data<Arc<ChatAssignmentService>>, // For updating online status
+    pub hb: Instant,                   // Heartbeat timestamp
+}
+
+impl Actor for MyWebSocket {
+    type Context = ws::WebsocketContext<Self>;
+
+    fn started(&mut self, ctx: &mut Self::Context) {
+        info!("WebSocket connected: {}", self.user_id);
+        self.user_map.insert(self.user_id.clone(), ctx.address());
+
+        // Set up heartbeat
+        self.hb = Instant::now();
+        ctx.run_interval(HEARTBEAT_INTERVAL, |act, ctx| {
+            // Check client heartbeats
+            if Instant::now().duration_since(act.hb) > CLIENT_TIMEOUT {
+                // Heartbeat timed out
+                warn!(
+                    "WebSocket client {} heartbeat timeout, disconnecting",
+                    act.user_id
+                );
+                ctx.stop();
+                return;
+            }
+            // Send ping
+            ctx.ping(b"");
+        });
+
+        // Update online status for all stores where user is a team member
+        let user_id_uuid = match Uuid::parse_str(&self.user_id) {
+            Ok(uuid) => uuid,
+            Err(e) => {
+                error!(
+                    "Invalid user_id format in WebSocket: {} - {}",
+                    self.user_id, e
+                );
+                return;
+            }
+        };
+
+        let assignment_service = self.assignment_service.get_ref().clone();
+        let user_id_str = self.user_id.clone();
+
+        // Spawn async task to update online status
+        actix::spawn(async move {
+            if let Err(e) = assignment_service
+                .update_online_status_for_all_stores(user_id_uuid, true)
+                .await
+            {
+                error!(
+                    "[WebSocket] Failed to set online status for user {}: {}",
+                    user_id_str, e
+                );
+            } else {
+                info!(
+                    "[WebSocket] ✅ Set user {} online status for all team stores",
+                    user_id_str
+                );
+            }
+        });
+    }
+
+    fn stopped(&mut self, _ctx: &mut Self::Context) {
+        info!("WebSocket disconnected: {}", self.user_id);
+        self.user_map.remove(&self.user_id);
+
+        // Check if user still has active connections before setting offline
+        // This prevents race conditions when multiple connections are created/destroyed rapidly
+        let user_id_str = self.user_id.clone();
+        let user_map_clone = self.user_map.clone();
+        let assignment_service = self.assignment_service.get_ref().clone();
+
+        // Update online status to false for all stores where user is a team member
+        let user_id_uuid = match Uuid::parse_str(&self.user_id) {
+            Ok(uuid) => uuid,
+            Err(e) => {
+                error!(
+                    "Invalid user_id format in WebSocket: {} - {}",
+                    self.user_id, e
+                );
+                return;
+            }
+        };
+
+        // Spawn async task to update offline status with a small delay
+        // This allows time for new connections to be established
+        actix::spawn(async move {
+            // Wait a bit to see if a new connection is established
+            // Use tokio::time::sleep since we're in an async context
+            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+
+            // Check if user still has an active connection
+            if user_map_clone.contains_key(&user_id_str) {
+                info!(
+                    "[WebSocket] User {} still has active connection, skipping offline status update",
+                    user_id_str
+                );
+                return;
+            }
+
+            // No active connections, safe to set offline
+            if let Err(e) = assignment_service
+                .update_online_status_for_all_stores(user_id_uuid, false)
+                .await
+            {
+                error!(
+                    "[WebSocket] Failed to set offline status for user {}: {}",
+                    user_id_str, e
+                );
+            } else {
+                info!(
+                    "[WebSocket] ✅ Set user {} offline status for all team stores",
+                    user_id_str
+                );
+            }
+        });
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum WsIncomingMessage {
+    StartCall {
+        caller_id: String,
+        #[serde(default)]
+        callee_id: Option<String>, // For backward compatibility - single callee
+        #[serde(default)]
+        callee_ids: Option<Vec<String>>, // For group calls - array of callees
+        #[serde(default)]
+        product_id: Option<i32>, // Product ID - will resolve to store owner
+        #[serde(default)]
+        store_id: Option<String>, // Store ID (UUID as string) - will resolve to owner
+        call_type: String,
+        #[serde(default)]
+        call_request: Option<String>, // Optional message/reason for the call (deprecated, use questionnaire)
+        // Call questionnaire fields (required for store/keyword calls)
+        #[serde(default)]
+        intent_type: Option<String>, // "browsing_inquiry" or "ready_to_buy"
+        #[serde(default)]
+        request_description: Option<String>, // Minimum 100 characters
+        #[serde(default)]
+        urgency_level: Option<String>, // "very_urgent", "somewhat_urgent", "not_urgent"
+        #[serde(default)]
+        is_one_time: Option<bool>, // true for one-time, false for recurring
+        #[serde(default)]
+        location_type: Option<String>, // "home", "office", "other"
+        #[serde(default)]
+        frequency_type: Option<String>, // "once", "occasionally", "very_often"
+        #[serde(default)]
+        questionnaire_confirmed: Option<bool>, // Must be true
+    },
+    UpdateCallStatus {
+        channel_id: String,
+        status: String, // ringing, accepted, declined, ended
+    },
+}
+
+#[derive(Debug, Serialize, Clone)]
+#[serde(tag = "type")]
+pub enum WsOutgoingMessage {
+    CallStarted {
+        channel_id: String,
+        status: String, // "ringing" when initiated, "accepted" when someone answers
+        callee_profiles: Vec<ParticipantProfile>, // Profile info for all callees (user or store)
+        call_request: Option<String>, // Optional message/reason for the call
+    },
+    IncomingCall {
+        caller_id: String,
+        caller_name: Option<String>,      // First name or full name
+        caller_full_name: Option<String>, // Full name (first + last)
+        caller_profile_image_url: Option<String>, // Profile image URL from Cloudflare
+        call_type: String,
+        channel_id: String,
+        status: String,               // "ringing" initially, "accepted" when answered
+        token: Option<String>,        // Only included when call is accepted
+        call_request: Option<String>, // Optional message/reason for the call (deprecated)
+        store_id: Option<String>,     // Store ID if call was made via a store
+        // Call questionnaire data (for store/keyword calls)
+        #[serde(skip_serializing_if = "Option::is_none")]
+        intent_type: Option<String>, // "browsing_inquiry" or "ready_to_buy"
+        #[serde(skip_serializing_if = "Option::is_none")]
+        request_description: Option<String>, // User's request description
+        #[serde(skip_serializing_if = "Option::is_none")]
+        urgency_level: Option<String>, // "very_urgent", "somewhat_urgent", "not_urgent"
+        #[serde(skip_serializing_if = "Option::is_none")]
+        is_one_time: Option<bool>, // true for one-time, false for recurring
+        #[serde(skip_serializing_if = "Option::is_none")]
+        location_type: Option<String>, // "home", "office", "other"
+        #[serde(skip_serializing_if = "Option::is_none")]
+        frequency_type: Option<String>, // "once", "occasionally", "very_often"
+    },
+    CallAccepted {
+        channel_id: String,
+        token: String,             // LiveKit token for joining the room
+        participants: Vec<String>, // List of all participant IDs in the call
+        participant_profiles: Vec<ParticipantProfile>, // Profile info for all participants
+        call_request: Option<String>, // Optional message/reason for the call
+    },
+    CallEnded {
+        channel_id: String,
+        ended_by: String, // User ID of who ended the call
+    },
+    WalletBalanceUpdated {
+        user_id: String,
+        new_balance: f64,
+        transaction_type: String, // "deposit", "withdrawal", "transfer_in", "transfer_out"
+        amount: f64,
+        transaction_id: String,
+        timestamp: String,
+    },
+    WalletTransactionNotification {
+        user_id: String,
+        transaction_type: String,
+        amount: f64,
+        description: String,
+        transaction_id: String,
+        timestamp: String,
+    },
+    CallStatisticsUpdated {
+        statistics: crate::services::admin_service::CallStatistics,
+        timestamp: String,
+    },
+    EscrowCreated {
+        order_id: String,
+        amount: f64,
+        release_type: String,          // "on_delivery" or "custom_date"
+        release_date: Option<String>,  // ISO 8601 timestamp for custom_date
+        release_in_hours: Option<i64>, // Hours until release (for custom_date)
+        message: String,
+        timestamp: String,
+    },
+    EscrowReleased {
+        order_id: String,
+        escrow_id: String,
+        amount: f64,
+        new_balance: f64,
+        timestamp: String,
+    },
+    ChatMessageReceived {
+        message_id: String,
+        conversation_id: String,
+        sender_id: String,
+        sender_name: Option<String>,
+        sender_full_name: Option<String>,
+        sender_profile_image_url: Option<String>,
+        message_text: Option<String>,
+        message_type: String,
+        file_name: Option<String>,
+        file_url: Option<String>,
+        thumbnail_url: Option<String>,
+        mime_type: Option<String>,
+        file_size: Option<i64>,
+        file_duration: Option<i32>,
+        reply_to: Option<serde_json::Value>, // ReplyMetadata as JSON
+        is_forwarded: Option<bool>,
+        created_at: String,
+    },
+    ChatAssigned {
+        conversation_id: String,
+        assigned_to: String,
+        assigned_to_name: String,
+        assigned_by: Option<String>,
+        assignment_type: String, // "auto" or "manual"
+        store_id: String,
+        customer_name: Option<String>,
+        last_message_preview: Option<String>,
+    },
+    ChatTransferred {
+        conversation_id: String,
+        from_user_id: String,
+        from_user_name: String,
+        to_user_id: String,
+        to_user_name: String,
+        reason: Option<String>,
+    },
+    ChatResolved {
+        conversation_id: String,
+        resolved_by: String,
+        resolved_by_name: String,
+    },
+    ChatUnassigned {
+        conversation_id: String,
+        store_id: String,
+        previous_assignee: Option<String>,
+    },
+    /// Sent to the customer when a vendor accepts their keyword/category chat request
+    ChatRequestAccepted {
+        request_id: String,
+        conversation_id: Option<String>,
+        store_id: String,
+        keyword_id: Option<String>,
+        keyword_name: Option<String>,
+        store_category_id: Option<i32>,
+    },
+    /// Sent to vendors when a new keyword/category chat request is available
+    NewChatRequest {
+        request_id: String,
+        user_id: String,
+        keyword_id: Option<String>,
+        keyword_name: Option<String>,
+        keyword_image_url: Option<String>,
+        store_category_id: Option<i32>,
+        initial_message_text: String,
+        expires_at: String,
+        target_store_id: String, // The store this request targets (so vendor knows which store to use when accepting)
+    },
+    InternalNoteAdded {
+        conversation_id: String,
+        note_id: String,
+        author_id: String,
+        author_name: String,
+        note_preview: String,
+    },
+    MessagesRead {
+        conversation_id: String,
+        message_ids: Vec<String>,
+        read_by: String, // User ID who marked the messages as read
+        timestamp: String,
+    },
+    TypingIndicator {
+        conversation_id: String,
+        user_id: String,
+        user_name: Option<String>,
+        is_typing: bool,
+    },
+    ReactionAdded {
+        message_id: String,
+        conversation_id: String,
+        reaction: String,
+        user_id: String,
+        user_name: Option<String>,
+    },
+    ReactionRemoved {
+        message_id: String,
+        conversation_id: String,
+        reaction: String,
+        user_id: String,
+    },
+    MessageEdited {
+        message_id: String,
+        conversation_id: String,
+        message_text: Option<String>,
+        edited_at: Option<String>, // ISO 8601 timestamp
+    },
+    MessageDeleted {
+        message_id: String,
+        conversation_id: String,
+    },
+    LocationSharingStarted {
+        session_id: String,
+        sharer_id: String,
+        sharer_name: Option<String>,
+        sharer_full_name: Option<String>,
+        conversation_id: Option<String>,
+        expires_at: Option<String>, // ISO 8601 timestamp
+    },
+    LocationUpdateReceived {
+        session_id: String,
+        sharer_id: String,
+        latitude: f64,
+        longitude: f64,
+        accuracy: Option<f64>,
+        heading: Option<f64>,
+        speed: Option<f64>,
+        timestamp: String, // ISO 8601 timestamp
+    },
+    LocationSharingEnded {
+        session_id: String,
+        sharer_id: String,
+    },
+    Error {
+        message: String,
+    },
+    QueuePosition {
+        position: i32,
+        total_in_queue: i32,
+    },
+}
+
+#[derive(Debug, Serialize, Clone)]
+pub struct ParticipantProfile {
+    pub user_id: String,
+    pub name: Option<String>,
+    pub full_name: Option<String>,
+    pub profile_image_url: Option<String>,
+    pub store_id: Option<String>, // Store ID if this participant was called via a store
+}
+
+#[derive(Message)]
+#[rtype(result = "()")]
+pub struct SendText(pub String);
+
+impl Handler<SendText> for MyWebSocket {
+    type Result = ();
+
+    fn handle(&mut self, msg: SendText, ctx: &mut Self::Context) {
+        ctx.text(msg.0);
+    }
+}
+
+/// Helper function to create a Firebase notification for an incoming call
+/// This function now handles both iOS VoIP pushes and Android FCM notifications
+async fn create_call_notification(
+    db: &DbPool,
+    redis: &RedisClient,
+    config: &Config,
+    callee_id: &str,
+    caller_id: &str,
+    caller_name: Option<String>,
+    caller_full_name: Option<String>,
+    caller_profile_image_url: Option<String>,
+    call_type: &str,
+    channel_id: &str,
+    call_request: Option<String>,
+    store_id: Option<String>,
+    intent_type: Option<String>,
+    request_description: Option<String>,
+    urgency_level: Option<String>,
+    is_one_time: Option<bool>,
+    location_type: Option<String>,
+    frequency_type: Option<String>,
+) {
+    // Parse callee_id as UUID
+    let callee_uuid = match Uuid::parse_str(callee_id) {
+        Ok(uuid) => uuid,
+        Err(e) => {
+            warn!("Failed to parse callee_id {} as UUID: {}", callee_id, e);
+            return;
+        }
+    };
+
+    let notification_service =
+        NotificationService::new(db.clone(), Arc::new(redis.clone()), config.clone());
+
+    // Clone caller information early to avoid move errors
+    let caller_name_cloned = caller_name.clone();
+    let caller_full_name_cloned = caller_full_name.clone();
+    let caller_profile_image_url_cloned = caller_profile_image_url.clone();
+
+    // Query user_devices table to get device information
+    let device_info_result = sqlx::query(
+        r#"
+        SELECT voip_token, fcm_token, platform
+        FROM user_devices
+        WHERE user_id = $1
+        "#,
+    )
+    .bind(callee_uuid)
+    .fetch_optional(db)
+    .await;
+
+    let (voip_token, fcm_token, platform) = match device_info_result {
+        Ok(Some(row)) => {
+            let voip: Option<String> = row.try_get("voip_token").ok();
+            let fcm: Option<String> = row.try_get("fcm_token").ok();
+            let plat: Option<String> = row.try_get("platform").ok();
+            (voip, fcm, plat)
+        }
+        Ok(None) => {
+            // No device record found, fallback to checking users.device_token for FCM
+            let fallback_token: Option<String> = sqlx::query_scalar(
+                "SELECT device_token FROM users WHERE id = $1 AND device_token IS NOT NULL",
+            )
+            .bind(callee_uuid)
+            .fetch_optional(db)
+            .await
+            .unwrap_or(None);
+
+            (None, fallback_token, Some("unknown".to_string()))
+        }
+        Err(e) => {
+            warn!("Failed to query user_devices for user {}: {}", callee_id, e);
+            // Fallback to checking users.device_token
+            let fallback_token: Option<String> = sqlx::query_scalar(
+                "SELECT device_token FROM users WHERE id = $1 AND device_token IS NOT NULL",
+            )
+            .bind(callee_uuid)
+            .fetch_optional(db)
+            .await
+            .unwrap_or(None);
+
+            (None, fallback_token, Some("unknown".to_string()))
+        }
+    };
+
+    // Determine caller name for push notifications
+    let caller_display_name = caller_full_name_cloned
+        .clone()
+        .or(caller_name_cloned.clone())
+        .unwrap_or_else(|| "Someone".to_string());
+
+    // Send iOS VoIP push if platform is iOS and voip_token exists
+    if let Some(ref platform_str) = platform {
+        if platform_str == "ios" {
+            if let Some(ref token) = voip_token {
+                if !token.is_empty() {
+                    // Clone values needed for async closure
+                    let token_clone = token.clone();
+                    let caller_name_clone = caller_display_name.clone();
+                    let channel_id_clone = channel_id.to_string();
+                    let call_type_clone = call_type.to_string();
+                    let callee_id_clone = callee_id.to_string();
+
+                    // Initialize APNs service
+                    match ApnsService::new(config) {
+                        Ok(apns_service) => {
+                            // Send VoIP push notification
+                            if let Err(e) = apns_service
+                                .send_voip_push(
+                                    &token_clone,
+                                    &caller_name_clone,
+                                    &channel_id_clone,
+                                    &call_type_clone,
+                                )
+                                .await
+                            {
+                                warn!(
+                                    "Failed to send VoIP push to iOS device for user {}: {}",
+                                    callee_id_clone, e
+                                );
+                            } else {
+                                info!(
+                                    "Sent VoIP push to iOS device for user: {}, channel: {}",
+                                    callee_id_clone, channel_id_clone
+                                );
+                            }
+                        }
+                        Err(e) => {
+                            warn!("Failed to initialize APNs service: {}", e);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Send Android FCM notification if platform is Android and fcm_token exists
+    // OR if no platform is set but we have a device_token (fallback for existing flow)
+    let should_send_fcm = if let Some(ref platform_str) = platform {
+        platform_str == "android" && fcm_token.is_some()
+    } else {
+        // Fallback: send FCM if we have a token (for backward compatibility)
+        fcm_token.is_some()
+    };
+
+    if should_send_fcm {
+        if let Some(ref token) = fcm_token {
+            if !token.is_empty() {
+                let firebase_service = FirebaseService::new(config);
+
+                // Build FCM data payload
+                let mut fcm_data = json!({
+                    "type": "INCOMING_CALL",
+                    "channel_id": channel_id,
+                    "caller_name": caller_display_name,
+                    "call_type": call_type,
+                    "caller_id": caller_id,
+                    "fullScreenIntent": "true",
+                    "importance": "high",
+                });
+
+                if let Some(ref name) = caller_name_cloned {
+                    fcm_data["caller_name"] = json!(name.clone());
+                }
+                if let Some(ref full_name) = caller_full_name_cloned {
+                    fcm_data["caller_full_name"] = json!(full_name.clone());
+                }
+                if let Some(ref profile_url) = caller_profile_image_url_cloned {
+                    fcm_data["caller_profile_image_url"] = json!(profile_url.clone());
+                }
+                if let Some(request) = call_request.as_ref() {
+                    fcm_data["call_request"] = json!(request);
+                }
+
+                // Add native_call_ui flag (call_uuid will be added via metadata in notification service)
+                fcm_data["native_call_ui"] = json!("true");
+
+                // Build deep links
+                let accept_deep_link = format!("kudicall://call/accept/{}", channel_id);
+                let end_deep_link = format!("kudicall://call/end/{}", channel_id);
+                let default_deep_link = format!("kudicall://call/{}", channel_id);
+
+                // Send high-priority FCM call notification
+                if let Err(e) = firebase_service
+                    .send_call_notification(
+                        token,
+                        &format!("Incoming Call"),
+                        &format!("{} is calling", caller_display_name),
+                        fcm_data,
+                        Some(accept_deep_link),
+                        Some(end_deep_link),
+                        Some(default_deep_link),
+                    )
+                    .await
+                {
+                    warn!(
+                        "Failed to send FCM call notification to Android device for user {}: {}",
+                        callee_id, e
+                    );
+                } else {
+                    info!(
+                        "Sent FCM call notification to Android device for user: {}, channel: {}",
+                        callee_id, channel_id
+                    );
+                }
+            }
+        }
+    }
+
+    // Parse store_id if provided
+    let store_uuid = store_id.and_then(|sid| Uuid::parse_str(&sid).ok());
+
+    // Fetch call record to get call UUID for native call UI (CallKit/ConnectionService)
+    let call_uuid =
+        match sqlx::query_scalar::<_, Uuid>("SELECT id FROM calls WHERE channel_id = $1 LIMIT 1")
+            .bind(channel_id)
+            .fetch_optional(db)
+            .await
+        {
+            Ok(Some(uuid)) => Some(uuid),
+            Ok(None) => {
+                warn!("No call found for channel_id: {}", channel_id);
+                None
+            }
+            Err(e) => {
+                warn!(
+                    "Failed to fetch call UUID for channel_id {}: {}",
+                    channel_id, e
+                );
+                None
+            }
+        };
+
+    // Build notification title from caller name
+    let title = caller_full_name_cloned
+        .clone()
+        .or(caller_name_cloned.clone())
+        .unwrap_or_else(|| "Incoming Call".to_string());
+
+    // Build notification message based on call type and call_request
+    let call_type_label = if call_type.to_lowercase() == "video" {
+        "video call"
+    } else {
+        "call"
+    };
+
+    let notification_message = if let Some(request_msg) = call_request.as_ref() {
+        if !request_msg.trim().is_empty() {
+            format!("Incoming {}: {}", call_type_label, request_msg)
+        } else {
+            format!("Incoming {}", call_type_label)
+        }
+    } else {
+        format!("Incoming {}", call_type_label)
+    };
+
+    // Build deep link URLs for notification actions
+    let accept_deep_link = format!("kudicall://call/accept/{}", channel_id);
+    let end_deep_link = format!("kudicall://call/end/{}", channel_id);
+    let default_deep_link = format!("kudicall://call/{}", channel_id);
+
+    // Determine if this is a video call for native UI
+    let is_video_call = call_type.to_lowercase() == "video";
+
+    // Build notification metadata
+    let mut metadata = json!({
+        "caller_id": caller_id,
+        "call_type": call_type,
+        "channel_id": channel_id,
+        // Deep link URLs for notification actions
+        "accept_deep_link": accept_deep_link.clone(),
+        "end_deep_link": end_deep_link.clone(),
+        "default_deep_link": default_deep_link.clone(),
+        // Native call UI flags and data
+        "native_call_ui": true,
+        "has_video": is_video_call,
+    });
+
+    // Add call UUID for CallKit/ConnectionService if available
+    if let Some(uuid) = call_uuid {
+        metadata["call_uuid"] = json!(uuid.to_string());
+    }
+
+    if let Some(ref name) = caller_name_cloned {
+        metadata["caller_name"] = json!(name.clone());
+    }
+    if let Some(ref full_name) = caller_full_name_cloned {
+        metadata["caller_full_name"] = json!(full_name.clone());
+    }
+    if let Some(ref profile_url) = caller_profile_image_url_cloned {
+        metadata["caller_profile_image_url"] = json!(profile_url.clone());
+    }
+    if let Some(request) = call_request.as_ref() {
+        metadata["call_request"] = json!(request);
+    }
+    if let Some(sid) = store_uuid {
+        metadata["store_id"] = json!(sid.to_string());
+    }
+
+    // Add questionnaire data to metadata if present
+    if let Some(ref intent) = intent_type {
+        metadata["intent_type"] = json!(intent);
+    }
+    if let Some(ref desc) = request_description {
+        metadata["request_description"] = json!(desc);
+    }
+    if let Some(ref urgency) = urgency_level {
+        metadata["urgency_level"] = json!(urgency);
+    }
+    if let Some(one_time) = is_one_time {
+        metadata["is_one_time"] = json!(one_time);
+    }
+    if let Some(ref location) = location_type {
+        metadata["location_type"] = json!(location);
+    }
+    if let Some(ref frequency) = frequency_type {
+        metadata["frequency_type"] = json!(frequency);
+    }
+
+    let notification_request = NotificationCreateRequest {
+        user_id: callee_uuid,
+        store_id: store_uuid,
+        notification_type: "INCOMING_CALL".to_string(),
+        title,
+        message: notification_message,
+        metadata: Some(metadata),
+    };
+
+    // Create notification (non-blocking, log errors but don't fail)
+    if let Err(e) = notification_service
+        .create_notification(notification_request)
+        .await
+    {
+        warn!("Failed to create call notification: {}", e);
+    } else {
+        info!(
+            "Created call notification for callee: {}, channel: {}, caller: {}",
+            callee_id, channel_id, caller_id
+        );
+    }
+}
+
+impl StreamHandler<Result<ws::Message, ws::ProtocolError>> for MyWebSocket {
+    fn handle(&mut self, msg: Result<ws::Message, ws::ProtocolError>, ctx: &mut Self::Context) {
+        match msg {
+            Ok(ws::Message::Ping(msg)) => {
+                self.hb = Instant::now();
+                ctx.pong(&msg)
+            }
+            Ok(ws::Message::Pong(_)) => {
+                // Client responded to our ping, update heartbeat
+                self.hb = Instant::now();
+            }
+            Ok(ws::Message::Text(text)) => {
+                info!("Received text from {}: {}", self.user_id, text);
+                if let Ok(in_msg) = serde_json::from_str::<WsIncomingMessage>(&text) {
+                    match in_msg {
+                        WsIncomingMessage::StartCall {
+                            caller_id,
+                            callee_id,
+                            callee_ids,
+                            product_id,
+                            store_id,
+                            call_type,
+                            call_request,
+                            intent_type,
+                            request_description,
+                            urgency_level,
+                            is_one_time,
+                            location_type,
+                            frequency_type,
+                            questionnaire_confirmed,
+                        } => {
+                            // Delegate to the new modular handler
+                            let db_pool = self.db_pool.clone();
+                            let redis = Arc::new(self.redis.as_ref().clone());
+                            let config = Arc::new(self.config.as_ref().clone());
+                            let call_service = self.call_service.get_ref().clone();
+                            let user_map = self.user_map.clone();
+                            let call_request_map = self.call_request_map.clone();
+
+                            actix_rt::spawn(async move {
+                                handle_start_call(
+                                    caller_id,
+                                    callee_id,
+                                    callee_ids,
+                                    product_id,
+                                    store_id,
+                                    call_type,
+                                    call_request,
+                                    intent_type,
+                                    request_description,
+                                    urgency_level,
+                                    is_one_time,
+                                    location_type,
+                                    frequency_type,
+                                    questionnaire_confirmed,
+                                    db_pool,
+                                    redis,
+                                    config,
+                                    call_service,
+                                    user_map,
+                                    call_request_map,
+                                ).await;
+                            });
+                        }
+                        WsIncomingMessage::UpdateCallStatus { channel_id, status } => {
+                            // Delegate to the new modular handler
+                            let db_pool = self.db_pool.clone();
+                            let redis = Arc::new(self.redis.as_ref().clone());
+                            let config = Arc::new(self.config.as_ref().clone());
+                            let call_service = self.call_service.get_ref().clone();
+                            let user_map = self.user_map.clone();
+                            let call_request_map = self.call_request_map.clone();
+                            let user_id = self.user_id.clone();
+
+                            actix_rt::spawn(async move {
+                                handle_update_call_status(
+                                    channel_id,
+                                    status,
+                                    user_id,
+                                    db_pool,
+                                    redis,
+                                    config,
+                                    call_service,
+                                    user_map,
+                                    call_request_map,
+                                ).await;
+                            });
+                        }
+                    }
+                } else {
+                    warn!("Invalid message format from {}: {}", self.user_id, text);
+                    let err = WsOutgoingMessage::Error {
+                        message: "Invalid message format".to_string(),
+                    };
+                    if let Ok(json) = serde_json::to_string(&err) {
+                        ctx.text(json);
+                    }
+                }
+            }
+            Ok(ws::Message::Binary(_)) => {
+
+                                // Resolve product_id or store_id to owner user IDs
+                                // Track which callees came from stores: callee_id -> store_id
+                                let mut store_callee_map: std::collections::HashMap<
+                                    String,
+                                    String,
+                                > = std::collections::HashMap::new();
+                                let mut resolved_callee_ids = Vec::new();
+
+                                // Handle product_id
+                                if let Some(pid) = product_id {
+                                    match get_product_store_id_and_owner_id(db_pool.clone(), pid)
+                                        .await
+                                    {
+                                        Ok((store_id, owner_id)) => {
+                                            info!(
+                                                "Resolved product_id {} to store_id {} and owner_id {}",
+                                                pid, store_id, owner_id
+                                            );
+
+                                            // Check if we have routing settings for this store and intent_type
+                                            let routed_user_ids = if is_store_or_keyword_call
+                                                && intent_type_clone.is_some()
+                                            {
+                                                // Parse intent_type
+                                                let intent_type_enum = intent_type_clone
+                                                    .as_ref()
+                                                    .and_then(|s| match s.as_str() {
+                                                        "browsing_inquiry" => {
+                                                            Some(CallIntentType::BrowsingInquiry)
+                                                        }
+                                                        "ready_to_buy" => {
+                                                            Some(CallIntentType::ReadyToBuy)
+                                                        }
+                                                        "enquiry" => Some(CallIntentType::Enquiry),
+                                                        _ => None,
+                                                    });
+
+                                                if let Some(intent) = intent_type_enum {
+                                                    // Check for routing settings
+                                                    let call_routing_service =
+                                                        CallRoutingService::new(
+                                                            db_pool.get_ref().clone(),
+                                                            config.get_ref().clone(),
+                                                        );
+                                                    match call_routing_service
+                                                        .get_routed_team_member_user_ids(
+                                                            Uuid::parse_str(&store_id)
+                                                                .unwrap_or_else(|_| Uuid::nil()),
+                                                            intent,
+                                                        )
+                                                        .await
+                                                    {
+                                                        Ok(user_ids) if !user_ids.is_empty() => {
+                                                            info!(
+                                                                "Found routing settings for product_id {} (store_id {}) and intent_type {:?}: {} team members",
+                                                                pid, store_id, intent, user_ids.len()
+                                                            );
+                                                            Some(user_ids)
+                                                        }
+                                                        Ok(_) => {
+                                                            info!(
+                                                                "No routing settings found for product_id {} (store_id {}), defaulting to owner",
+                                                                pid, store_id
+                                                            );
+                                                            None
+                                                        }
+                                                        Err(e) => {
+                                                            warn!(
+                                                                "Error checking routing settings for product_id {} (store_id {}): {}, defaulting to owner",
+                                                                pid, store_id, e
+                                                            );
+                                                            None
+                                                        }
+                                                    }
+                                                } else {
+                                                    None
+                                                }
+                                            } else {
+                                                None
+                                            };
+
+                                            // Use routed team members if available, otherwise use store owner
+                                            if let Some(routed_ids) = routed_user_ids {
+                                                // Use routed team members
+                                                for user_id in routed_ids {
+                                                    let user_id_str = user_id.to_string();
+                                                    resolved_callee_ids.push(user_id_str.clone());
+                                                    // Track that this callee came from a store
+                                                    store_callee_map
+                                                        .insert(user_id_str, store_id.clone());
+                                                }
+                                            } else {
+                                                // Default to store owner
+                                                resolved_callee_ids.push(owner_id.clone());
+                                                // Track that this callee came from a store
+                                                store_callee_map.insert(owner_id, store_id);
+                                            }
+                                        }
+                                        Err(e) => {
+                                            error!("Failed to resolve product_id {}: {}", pid, e);
+                                            // Send error to caller
+                                            if let Some(addr) = user_map.get(&caller_id_clone) {
+                                                let err = WsOutgoingMessage::Error {
+                                                    message: format!(
+                                                        "Failed to resolve product owner: {}",
+                                                        e
+                                                    ),
+                                                };
+                                                if let Ok(json) = serde_json::to_string(&err) {
+                                                    addr.do_send(SendText(json));
+                                                }
+                                            }
+                                            return;
+                                        }
+                                    }
+                                }
+
+                                // Handle store_id
+                                if let Some(sid) = &store_id {
+                                    // Check if we have routing settings for this store and intent_type
+                                    let routed_user_ids = if is_store_or_keyword_call
+                                        && intent_type_clone.is_some()
+                                    {
+                                        // Parse intent_type
+                                        let intent_type_enum =
+                                            intent_type_clone.as_ref().and_then(|s| {
+                                                match s.as_str() {
+                                                    "browsing" => {
+                                                        Some(CallIntentType::BrowsingInquiry)
+                                                    }
+                                                    "ready_to_buy" => {
+                                                        Some(CallIntentType::ReadyToBuy)
+                                                    }
+                                                    "enquiry" => Some(CallIntentType::Enquiry),
+                                                    _ => None,
+                                                }
+                                            });
+
+                                        if let Some(intent) = intent_type_enum {
+                                            // Check for routing settings
+                                            let call_routing_service = CallRoutingService::new(
+                                                db_pool.get_ref().clone(),
+                                                config.get_ref().clone(),
+                                            );
+                                            match call_routing_service
+                                                .get_routed_team_member_user_ids(
+                                                    Uuid::parse_str(sid)
+                                                        .unwrap_or_else(|_| Uuid::nil()),
+                                                    intent,
+                                                )
+                                                .await
+                                            {
+                                                Ok(user_ids) if !user_ids.is_empty() => {
+                                                    info!(
+                                                        "Found routing settings for store_id {} and intent_type {:?}: {} team members",
+                                                        sid, intent, user_ids.len()
+                                                    );
+                                                    Some(user_ids)
+                                                }
+                                                Ok(_) => {
+                                                    info!(
+                                                        "No routing settings found for store_id {} and intent_type {:?}, defaulting to owner",
+                                                        sid, intent
+                                                    );
+                                                    None
+                                                }
+                                                Err(e) => {
+                                                    warn!(
+                                                        "Error checking routing settings for store_id {}: {}, defaulting to owner",
+                                                        sid, e
+                                                    );
+                                                    None
+                                                }
+                                            }
+                                        } else {
+                                            None
+                                        }
+                                    } else {
+                                        None
+                                    };
+
+                                    // Use routed team members if available, otherwise use store owner
+                                    if let Some(routed_ids) = routed_user_ids {
+                                        // Use routed team members
+                                        for user_id in routed_ids {
+                                            let user_id_str = user_id.to_string();
+                                            resolved_callee_ids.push(user_id_str.clone());
+                                            // Track that this callee came from a store
+                                            store_callee_map.insert(user_id_str, sid.clone());
+                                        }
+                                    } else {
+                                        // Default to store owner
+                                        let store_id_uuid = match Uuid::parse_str(sid) {
+                                            Ok(uuid) => uuid,
+                                            Err(e) => {
+                                                error!("Invalid store_id format {}: {}", sid, e);
+                                                if let Some(addr) = user_map.get(&caller_id_clone) {
+                                                    let err = WsOutgoingMessage::Error {
+                                                        message: format!(
+                                                            "Invalid store_id format: {}",
+                                                            sid
+                                                        ),
+                                                    };
+                                                    if let Ok(json) = serde_json::to_string(&err) {
+                                                        addr.do_send(SendText(json));
+                                                    }
+                                                }
+                                                return;
+                                            }
+                                        };
+
+                                        match crate::utils::ws::get_store_owner_id_from_uuid(
+                                            db_pool.get_ref(),
+                                            store_id_uuid,
+                                        )
+                                        .await
+                                        {
+                                            Ok(owner_id) => {
+                                                let owner_id_str = owner_id.to_string();
+                                                info!(
+                                                    "Resolved store_id {} to owner_id {} (no routing or default)",
+                                                    sid, owner_id_str
+                                                );
+                                                resolved_callee_ids.push(owner_id_str.clone());
+                                                // Track that this callee came from a store
+                                                store_callee_map.insert(owner_id_str, sid.clone());
+                                            }
+                                            Err(e) => {
+                                                error!("Failed to resolve store_id {}: {}", sid, e);
+                                                // Send error to caller
+                                                if let Some(addr) = user_map.get(&caller_id_clone) {
+                                                    let err = WsOutgoingMessage::Error {
+                                                        message: format!(
+                                                            "Failed to resolve store owner: {}",
+                                                            e
+                                                        ),
+                                                    };
+                                                    if let Ok(json) = serde_json::to_string(&err) {
+                                                        addr.do_send(SendText(json));
+                                                    }
+                                                }
+                                                return;
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Combine resolved IDs with existing callee_ids/callee_id
+                                let mut all_callees = initial_callees;
+                                all_callees.extend(resolved_callee_ids.clone());
+
+                                // Track which callees were called via store/product (for profile fetching)
+                                let store_based_callees: std::collections::HashSet<String> =
+                                    store_callee_map.keys().cloned().collect();
+
+                                // Final validation
+                                if all_callees.is_empty() {
+                                    error!("No callees found after resolution");
+                                    if let Some(addr) = user_map.get(&caller_id_clone) {
+                                        let err = WsOutgoingMessage::Error {
+                                            message: "No valid callees found".to_string(),
+                                        };
+                                        if let Ok(json) = serde_json::to_string(&err) {
+                                            addr.do_send(SendText(json));
+                                        }
+                                    }
+                                    return;
+                                }
+
+                                // Check call waiting for store calls
+                                if is_store_or_keyword_call && !store_callee_map.is_empty() {
+                                    // Get store_id (from first entry in store_callee_map)
+                                    let store_id_for_queue =
+                                        store_callee_map.values().next().cloned();
+
+                                    if let Some(store_id_str) = store_id_for_queue {
+                                        if let Ok(store_id_uuid) = Uuid::parse_str(&store_id_str) {
+                                            // Check if all recipients are busy
+                                            let call_queue_service = CallQueueService::new(
+                                                db_pool.get_ref().clone(),
+                                                config.get_ref().clone(),
+                                            );
+
+                                            match call_queue_service
+                                                .are_all_recipients_busy(&all_callees)
+                                                .await
+                                            {
+                                                Ok(true) => {
+                                                    // All recipients are busy - check call waiting
+                                                    info!(
+                                                        "All recipients busy for store_id: {}, checking call waiting",
+                                                        store_id_str
+                                                    );
+
+                                                    // Get store owner's call settings
+                                                    if let Ok(store_owner_id) = crate::utils::ws::get_store_owner_id_from_uuid(
+                                                        db_pool.get_ref(),
+                                                        store_id_uuid,
+                                                    )
+                                                    .await
+                                                    {
+                                                        let call_settings_service =
+                                                            CallSettingsService::new(
+                                                                db_pool.get_ref().clone(),
+                                                                config.get_ref().clone(),
+                                                            );
+
+                                                        if let Ok(Some(settings)) = call_settings_service
+                                                            .get_call_settings(store_owner_id)
+                                                            .await
+                                                        {
+                                                            if settings.call_waiting_enabled {
+                                                            // Check queue size
+                                                            let current_queue_size = sqlx::query_scalar::<_, i64>(
+                                                                "SELECT COUNT(*) FROM call_queue WHERE store_id = $1 AND status = 'queued'"
+                                                            )
+                                                            .bind(store_id_uuid)
+                                                            .fetch_one(db_pool.get_ref())
+                                                            .await
+                                                            .unwrap_or(0);
+
+                                                            if current_queue_size < settings.max_queue_size as i64 {
+                                                                // Add to queue
+                                                                let intent_type_enum = intent_type_clone
+                                                                    .as_ref()
+                                                                    .and_then(|s| match s.as_str() {
+                                                                        "browsing_inquiry" => {
+                                                                            Some(CallIntentType::BrowsingInquiry)
+                                                                        }
+                                                                        "ready_to_buy" => {
+                                                                            Some(CallIntentType::ReadyToBuy)
+                                                                        }
+                                                                        "enquiry" => Some(CallIntentType::Enquiry),
+                                                                        _ => None,
+                                                                    });
+
+                                                                let urgency_level_enum = urgency_level_clone
+                                                                    .as_ref()
+                                                                    .and_then(|s| match s.as_str() {
+                                                                        "very_urgent" => {
+                                                                            Some(CallUrgencyLevel::VeryUrgent)
+                                                                        }
+                                                                        "somewhat_urgent" => {
+                                                                            Some(CallUrgencyLevel::SomewhatUrgent)
+                                                                        }
+                                                                        "not_urgent" => {
+                                                                            Some(CallUrgencyLevel::NotUrgent)
+                                                                        }
+                                                                        _ => None,
+                                                                    });
+
+                                                                let location_type_enum = location_type_clone
+                                                                    .as_ref()
+                                                                    .and_then(|s| match s.as_str() {
+                                                                        "home" => Some(CallLocationType::Home),
+                                                                        "office" => Some(CallLocationType::Office),
+                                                                        "other" => Some(CallLocationType::Other),
+                                                                        _ => None,
+                                                                    });
+
+                                                                let frequency_type_enum = frequency_type_clone
+                                                                    .as_ref()
+                                                                    .and_then(|s| match s.as_str() {
+                                                                        "once" => Some(CallFrequencyType::Once),
+                                                                        "occasionally" => {
+                                                                            Some(CallFrequencyType::Occasionally)
+                                                                        }
+                                                                        "very_often" => {
+                                                                            Some(CallFrequencyType::VeryOften)
+                                                                        }
+                                                                        _ => None,
+                                                                    });
+
+                                                                match call_queue_service
+                                                                    .add_to_queue(
+                                                                        store_id_uuid,
+                                                                        &caller_id_clone,
+                                                                        intent_type_enum,
+                                                                        request_description_clone.as_deref(),
+                                                                        urgency_level_enum,
+                                                                        is_one_time_clone,
+                                                                        location_type_enum,
+                                                                        frequency_type_enum,
+                                                                        settings.queue_timeout_seconds,
+                                                                    )
+                                                                    .await
+                                                                {
+                                                                    Ok(queue_entry) => {
+                                                                        info!(
+                                                                            "Call added to queue: queue_id={}, store_id={}, caller_id={}, position={}",
+                                                                            queue_entry.id, store_id_str, caller_id_clone, queue_entry.queue_position
+                                                                        );
+
+                                                                        // Get queue position info
+                                                                        if let Ok(Some(position_info)) = call_queue_service
+                                                                            .get_queue_position(queue_entry.id)
+                                                                            .await
+                                                                        {
+                                                                            // Notify caller of queue position
+                                                                            if let Some(addr) = user_map.get(&caller_id_clone) {
+                                                                                let queue_msg = WsOutgoingMessage::QueuePosition {
+                                                                                    position: position_info.position,
+                                                                                    total_in_queue: position_info.total_in_queue,
+                                                                                };
+                                                                                if let Ok(json) = serde_json::to_string(&queue_msg) {
+                                                                                    addr.do_send(SendText(json));
+                                                                                }
+                                                                            }
+                                                                        }
+
+                                                                        // Return early - call is queued
+                                                                        return;
+                                                                    }
+                                                                    Err(e) => {
+                                                                        error!(
+                                                                            "Failed to add call to queue: {}",
+                                                                            e
+                                                                        );
+                                                                        // Fall through to reject call
+                                                                    }
+                                                                }
+                                                            } else {
+                                                                // Queue is full
+                                                                info!(
+                                                                    "Queue is full for store_id: {} (size: {})",
+                                                                    store_id_str, current_queue_size
+                                                                );
+                                                                if let Some(addr) = user_map.get(&caller_id_clone) {
+                                                                    let err = WsOutgoingMessage::Error {
+                                                                        message: "Call queue is full. Please try again later.".to_string(),
+                                                                    };
+                                                                    if let Ok(json) = serde_json::to_string(&err) {
+                                                                        addr.do_send(SendText(json));
+                                                                    }
+                                                                }
+                                                                return;
+                                                            }
+                                                            }
+                                                        } else {
+                                                            // Call waiting disabled - reject call
+                                                            info!(
+                                                                "Call waiting disabled for store_id: {}, rejecting call",
+                                                                store_id_str
+                                                            );
+                                                            if let Some(addr) = user_map.get(&caller_id_clone) {
+                                                                let err = WsOutgoingMessage::Error {
+                                                                    message: "The store is currently busy and not accepting calls in queue.".to_string(),
+                                                                };
+                                                                if let Ok(json) = serde_json::to_string(&err) {
+                                                                    addr.do_send(SendText(json));
+                                                                }
+                                                            }
+                                                            return;
+                                                        }
+                                                    }
+                                                }
+                                                Ok(false) => {
+                                                    // Not all recipients are busy - continue with normal call flow
+                                                    info!(
+                                                        "Some recipients available for store_id: {}, proceeding with normal call",
+                                                        store_id_str
+                                                    );
+                                                }
+                                                Err(e) => {
+                                                    warn!(
+                                                        "Error checking if recipients are busy: {}, proceeding with normal call",
+                                                        e
+                                                    );
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                info!(
+                                    "StartCall received: caller_id={}, callees={:?}, call_type={}, call_request={:?}, channel_id={}, store_based_callees={:?}",
+                                    caller_id_clone, all_callees, call_type_clone, call_request_clone, channel_id_clone, store_based_callees
+                                );
+                                // Fetch caller information from database
+                                let caller_user_result: Result<User, _> = sqlx::query_as::<_, User>(
+                                    "SELECT * FROM users WHERE id::text = $1 AND status = 'active' LIMIT 1"
+                                )
+                                .bind(&caller_id_clone)
+                                .fetch_optional(db_pool.get_ref())
+                                .await
+                                .and_then(|opt| {
+                                    opt.ok_or_else(|| sqlx::Error::RowNotFound)
+                                });
+
+                                let (caller_name, caller_full_name, caller_profile_image_url) =
+                                    match caller_user_result {
+                                        Ok(user) => {
+                                            let full_name =
+                                                match (&user.first_name, &user.last_name) {
+                                                    (Some(first), Some(last)) => {
+                                                        format!("{} {}", first, last)
+                                                    }
+                                                    (Some(first), None) => first.clone(),
+                                                    (None, Some(last)) => last.clone(),
+                                                    (None, None) => "Unknown".to_string(),
+                                                };
+                                            let name =
+                                                user.first_name.clone().unwrap_or_else(|| {
+                                                    user.last_name
+                                                        .clone()
+                                                        .unwrap_or_else(|| "Unknown".to_string())
+                                                });
+
+                                            // Build profile image URL if profile_image_id exists
+                                            let profile_image_url =
+                                                user.profile_image_id.as_ref().map(|image_id| {
+                                                    format!(
+                                                        "{}/{}/public",
+                                                        config.cloudflare.delivery_url, image_id
+                                                    )
+                                                });
+
+                                            (Some(name), Some(full_name), profile_image_url)
+                                        }
+                                        Err(e) => {
+                                            error!("Failed to fetch caller info: {}", e);
+                                            (None, None, None)
+                                        }
+                                    };
+
+                                // Store call records in DB for each callee (fire and forget)
+                                // Include store_id if this callee was called via store/product
+                                for callee_id_clone in &all_callees {
+                                    // Get store_id from store_callee_map if this callee was store-based
+                                    let store_id_option = store_callee_map
+                                        .get(callee_id_clone)
+                                        .map(|store_id_ref| store_id_ref.as_str());
+
+                                    // Only include questionnaire data for store/keyword calls
+                                    let (
+                                        intent_type_param,
+                                        request_desc_param,
+                                        urgency_param,
+                                        is_one_time_param,
+                                        location_param,
+                                        frequency_param,
+                                        confirmed_param,
+                                    ) = if is_store_or_keyword_call {
+                                        (
+                                            intent_type_clone.as_deref(),
+                                            request_description_clone.as_deref(),
+                                            urgency_level_clone.as_deref(),
+                                            is_one_time_clone,
+                                            location_type_clone.as_deref(),
+                                            frequency_type_clone.as_deref(),
+                                            questionnaire_confirmed_clone,
+                                        )
+                                    } else {
+                                        (None, None, None, None, None, None, false)
+                                    };
+
+                                    let _ = call_service
+                                        .insert_call(
+                                            &caller_id_clone,
+                                            callee_id_clone,
+                                            &call_type_clone,
+                                            &channel_id_clone,
+                                            "",              // No token during ringing phase
+                                            store_id_option, // Pass store_id if this was a store-based call
+                                            intent_type_param,
+                                            request_desc_param,
+                                            urgency_param,
+                                            is_one_time_param,
+                                            location_param,
+                                            frequency_param,
+                                            confirmed_param,
+                                        )
+                                        .await;
+                                }
+
+                                // Update status to "ringing" for all calls with this channel_id
+                                let _ = call_service
+                                    .update_call_status(&channel_id_clone, "ringing")
+                                    .await;
+
+                                // Fetch profile information for all callees (for CallStarted message)
+                                let mut callee_profiles: Vec<ParticipantProfile> = Vec::new();
+                                for callee_id in &all_callees {
+                                    // Check if this callee was called via store/product
+                                    let was_store_based = store_based_callees.contains(callee_id);
+
+                                    if was_store_based {
+                                        // Fetch store info for store-based calls
+                                        // Get the store_id from store_callee_map
+                                        if let Some(store_id_ref) = store_callee_map.get(callee_id)
+                                        {
+                                            let store_id = store_id_ref.clone();
+                                            let store_result: Result<
+                                                Option<(String, Option<String>)>,
+                                                _,
+                                            > = sqlx::query(
+                                                r#"
+                                                SELECT id::text as store_id, logo_image_id
+                                                FROM stores
+                                                WHERE id::text = $1 AND status = 'active'
+                                                LIMIT 1
+                                                "#,
+                                            )
+                                            .bind(store_id.as_str())
+                                            .map(|row: sqlx::postgres::PgRow| {
+                                                let store_id: String = row.get("store_id");
+                                                let logo_image_id: Option<String> =
+                                                    row.get("logo_image_id");
+                                                (store_id, logo_image_id)
+                                            })
+                                            .fetch_optional(db_pool.get_ref())
+                                            .await;
+
+                                            match store_result {
+                                                Ok(Some((store_id, logo_image_id))) => {
+                                                    // Fetch store name
+                                                    let store_name_result: Result<
+                                                        Option<String>,
+                                                        _,
+                                                    > = sqlx::query_scalar(
+                                                        "SELECT name FROM stores WHERE id::text = $1 AND status = 'active'"
+                                                    )
+                                                    .bind(&store_id)
+                                                    .fetch_optional(db_pool.get_ref())
+                                                    .await;
+
+                                                    match store_name_result {
+                                                        Ok(Some(store_name)) => {
+                                                            // Use store info
+                                                            let store_image_url = logo_image_id
+                                                                .as_ref()
+                                                                .map(|image_id| {
+                                                                    format!(
+                                                                        "{}/{}/public",
+                                                                        config
+                                                                            .cloudflare
+                                                                            .delivery_url,
+                                                                        image_id
+                                                                    )
+                                                                });
+
+                                                            callee_profiles.push(
+                                                                ParticipantProfile {
+                                                                    user_id: callee_id.clone(),
+                                                                    name: Some(store_name.clone()),
+                                                                    full_name: Some(store_name),
+                                                                    profile_image_url:
+                                                                        store_image_url,
+                                                                    store_id: Some(
+                                                                        store_id.clone(),
+                                                                    ),
+                                                                },
+                                                            );
+                                                            continue;
+                                                        }
+                                                        _ => {
+                                                            // Fall through to user info
+                                                        }
+                                                    }
+                                                }
+                                                _ => {
+                                                    // Fall through to user info
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Fetch user info (for direct calls or fallback for store-based)
+                                    let callee_user_result: Result<User, _> = sqlx::query_as::<_, User>(
+                                        "SELECT * FROM users WHERE id::text = $1 AND status = 'active' LIMIT 1"
+                                    )
+                                    .bind(callee_id)
+                                    .fetch_optional(db_pool.get_ref())
+                                    .await
+                                    .and_then(|opt| {
+                                        opt.ok_or_else(|| sqlx::Error::RowNotFound)
+                                    });
+
+                                    match callee_user_result {
+                                        Ok(user) => {
+                                            let full_name =
+                                                match (&user.first_name, &user.last_name) {
+                                                    (Some(first), Some(last)) => {
+                                                        format!("{} {}", first, last)
+                                                    }
+                                                    (Some(first), None) => first.clone(),
+                                                    (None, Some(last)) => last.clone(),
+                                                    (None, None) => "Unknown".to_string(),
+                                                };
+                                            let name =
+                                                user.first_name.clone().unwrap_or_else(|| {
+                                                    user.last_name
+                                                        .clone()
+                                                        .unwrap_or_else(|| "Unknown".to_string())
+                                                });
+
+                                            // Build profile image URL if profile_image_id exists
+                                            let profile_image_url =
+                                                user.profile_image_id.as_ref().map(|image_id| {
+                                                    format!(
+                                                        "{}/{}/public",
+                                                        config.cloudflare.delivery_url, image_id
+                                                    )
+                                                });
+
+                                            // Get store_id from store_callee_map if this callee was store-based
+                                            let store_id_for_profile = store_callee_map
+                                                .get(callee_id)
+                                                .map(|sid| sid.clone());
+
+                                            callee_profiles.push(ParticipantProfile {
+                                                user_id: callee_id.clone(),
+                                                name: Some(name),
+                                                full_name: Some(full_name),
+                                                profile_image_url,
+                                                store_id: store_id_for_profile,
+                                            });
+                                        }
+                                        Err(e) => {
+                                            warn!(
+                                                "Failed to fetch profile for callee {}: {}",
+                                                callee_id, e
+                                            );
+                                            // Still add callee with minimal info
+                                            // Get store_id from store_callee_map if this callee was store-based
+                                            let store_id_for_profile = store_callee_map
+                                                .get(callee_id)
+                                                .map(|sid| sid.clone());
+
+                                            callee_profiles.push(ParticipantProfile {
+                                                user_id: callee_id.clone(),
+                                                name: None,
+                                                full_name: None,
+                                                profile_image_url: None,
+                                                store_id: store_id_for_profile,
+                                            });
+                                        }
+                                    }
+                                }
+
+                                info!(
+                                    "Fetched profiles for {} callee(s) for CallStarted message",
+                                    callee_profiles.len()
+                                );
+
+                                // Notify caller that call started (ringing) with callee profiles
+                                if let Some(addr) = user_map.get(&caller_id_clone) {
+                                    let call_started = WsOutgoingMessage::CallStarted {
+                                        channel_id: channel_id_clone.clone(),
+                                        status: "ringing".to_string(),
+                                        callee_profiles: callee_profiles.clone(),
+                                        call_request: call_request_clone.clone(),
+                                    };
+                                    if let Ok(json) = serde_json::to_string(&call_started) {
+                                        info!(
+                                            "Sending call_started (ringing) to caller {} with {} callee profile(s)",
+                                            caller_id_clone, callee_profiles.len()
+                                        );
+                                        addr.do_send(SendText(json));
+                                    }
+                                }
+
+                                // Notify all callees of incoming call (ringing) - no LiveKit tokens yet
+                                for callee_id in &all_callees {
+                                    // Check if callee has muted calls - skip if muted
+                                    let callee_uuid = match Uuid::parse_str(callee_id) {
+                                        Ok(uuid) => uuid,
+                                        Err(_) => {
+                                            warn!("Invalid callee_id format: {}", callee_id);
+                                            continue;
+                                        }
+                                    };
+
+                                    // Check mute status from call_settings
+                                    let is_muted: Option<bool> = sqlx::query_scalar(
+                                        "SELECT calls_muted FROM call_settings WHERE user_id = $1",
+                                    )
+                                    .bind(callee_uuid)
+                                    .fetch_optional(db_pool.get_ref())
+                                    .await
+                                    .unwrap_or(None);
+
+                                    if is_muted.unwrap_or(false) {
+                                        info!(
+                                            "Callee {} has muted calls, skipping notification",
+                                            callee_id
+                                        );
+                                        continue;
+                                    }
+
+                                    // Always send WebSocket message if callee is connected
+                                    if let Some(addr) = user_map.get(callee_id) {
+                                        info!(
+                                            "Notifying callee {} of incoming call from {} via WebSocket (ringing)",
+                                            callee_id, caller_id_clone
+                                        );
+
+                                        // Get store_id from store_callee_map if this callee was called via store
+                                        let store_id_for_incoming =
+                                            store_callee_map.get(callee_id).map(|sid| sid.clone());
+
+                                        // Include questionnaire data for store/keyword calls
+                                        let (
+                                            intent_type_msg,
+                                            request_desc_msg,
+                                            urgency_msg,
+                                            is_one_time_msg,
+                                            location_msg,
+                                            frequency_msg,
+                                        ) = if is_store_or_keyword_call {
+                                            (
+                                                intent_type_clone.clone(),
+                                                request_description_clone.clone(),
+                                                urgency_level_clone.clone(),
+                                                is_one_time_clone,
+                                                location_type_clone.clone(),
+                                                frequency_type_clone.clone(),
+                                            )
+                                        } else {
+                                            (None, None, None, None, None, None)
+                                        };
+
+                                        let incoming_call = WsOutgoingMessage::IncomingCall {
+                                            caller_id: caller_id_clone.clone(),
+                                            caller_name: caller_name.clone(),
+                                            caller_full_name: caller_full_name.clone(),
+                                            caller_profile_image_url: caller_profile_image_url
+                                                .clone(),
+                                            call_type: call_type_clone.clone(),
+                                            channel_id: channel_id_clone.clone(),
+                                            status: "ringing".to_string(),
+                                            token: None, // No token during ringing phase
+                                            call_request: call_request_clone.clone(),
+                                            store_id: store_id_for_incoming,
+                                            intent_type: intent_type_msg,
+                                            request_description: request_desc_msg,
+                                            urgency_level: urgency_msg,
+                                            is_one_time: is_one_time_msg,
+                                            location_type: location_msg,
+                                            frequency_type: frequency_msg,
+                                        };
+
+                                        if let Ok(json) = serde_json::to_string(&incoming_call) {
+                                            addr.do_send(SendText(json));
+                                        }
+                                    } else {
+                                        info!(
+                                            "Callee {} not connected via WebSocket. Will send Firebase notification only.",
+                                            callee_id
+                                        );
+                                    }
+
+                                    // ALWAYS create Firebase notification (regardless of WebSocket connection)
+                                    // This ensures users get push notifications even if app is in background
+                                    info!(
+                                        "Creating Firebase notification for callee {} (channel: {}, caller: {})",
+                                        callee_id, channel_id_clone, caller_id_clone
+                                    );
+
+                                    // Get store_id from store_callee_map if this callee was called via store
+                                    // Clone it immediately to avoid lifetime issues
+                                    let store_id_option: Option<String> =
+                                        store_callee_map.get(callee_id).cloned();
+
+                                    // Create Firebase notification
+                                    let db_pool_notif = db_pool.clone();
+                                    let redis_notif = redis.clone();
+                                    let config_notif = config.clone();
+                                    let callee_id_clone = callee_id.clone();
+                                    let caller_id_clone_for_notif = caller_id_clone.clone();
+                                    let caller_name_clone = caller_name.clone();
+                                    let caller_full_name_clone = caller_full_name.clone();
+                                    let caller_profile_image_url_clone =
+                                        caller_profile_image_url.clone();
+                                    let call_type_clone_for_notif = call_type_clone.clone();
+                                    let channel_id_clone_for_notif = channel_id_clone.clone();
+                                    let call_request_clone_for_notif = call_request_clone.clone();
+                                    let store_id_clone = store_id_option.clone();
+
+                                    // Clone questionnaire fields for notification
+                                    let intent_type_notif = if is_store_or_keyword_call {
+                                        intent_type_clone.clone()
+                                    } else {
+                                        None
+                                    };
+                                    let request_desc_notif = if is_store_or_keyword_call {
+                                        request_description_clone.clone()
+                                    } else {
+                                        None
+                                    };
+                                    let urgency_notif = if is_store_or_keyword_call {
+                                        urgency_level_clone.clone()
+                                    } else {
+                                        None
+                                    };
+                                    let is_one_time_notif = if is_store_or_keyword_call {
+                                        is_one_time_clone
+                                    } else {
+                                        None
+                                    };
+                                    let location_notif = if is_store_or_keyword_call {
+                                        location_type_clone.clone()
+                                    } else {
+                                        None
+                                    };
+                                    let frequency_notif = if is_store_or_keyword_call {
+                                        frequency_type_clone.clone()
+                                    } else {
+                                        None
+                                    };
+
+                                    actix_rt::spawn(async move {
+                                        create_call_notification(
+                                            db_pool_notif.get_ref(),
+                                            redis_notif.get_ref(),
+                                            config_notif.get_ref(),
+                                            &callee_id_clone,
+                                            &caller_id_clone_for_notif,
+                                            caller_name_clone,
+                                            caller_full_name_clone,
+                                            caller_profile_image_url_clone,
+                                            &call_type_clone_for_notif,
+                                            &channel_id_clone_for_notif,
+                                            call_request_clone_for_notif,
+                                            store_id_clone,
+                                            intent_type_notif,
+                                            request_desc_notif,
+                                            urgency_notif,
+                                            is_one_time_notif,
+                                            location_notif,
+                                            frequency_notif,
+                                        )
+                                        .await;
+                                    });
+                                }
+
+                                // Schedule call timeout after 30 seconds
+                                // If the call is still ringing after 30 seconds, automatically end it
+                                let call_service_timeout = call_service.clone();
+                                let call_request_map_timeout = call_request_map.clone();
+                                let user_map_timeout = user_map.clone();
+                                let db_pool_timeout = db_pool.clone();
+                                let channel_id_timeout = channel_id_clone.clone();
+                                let caller_id_timeout = caller_id_clone.clone();
+                                let all_callees_timeout = all_callees.clone();
+
+                                actix_rt::spawn(async move {
+                                    // Wait for the configured timeout duration
+                                    tokio::time::sleep(tokio::time::Duration::from_secs(
+                                        CALL_TIMEOUT_SECONDS,
+                                    ))
+                                    .await;
+
+                                    info!(
+                                        "Call timeout check for channel {} after {} seconds",
+                                        channel_id_timeout, CALL_TIMEOUT_SECONDS
+                                    );
+
+                                    // Check if call is still in "ringing" state
+                                    let current_calls_result: Result<Vec<_>, _> = sqlx::query_as!(
+                                        crate::models::call::call::Call,
+                                        r#"
+                                        SELECT id, caller_id, callee_id, call_type, channel_id, token, status, store_id,
+                                               intent_type as "intent_type: _", request_description, urgency_level as "urgency_level: _",
+                                               is_one_time, location_type as "location_type: _", frequency_type as "frequency_type: _",
+                                               questionnaire_confirmed, created_at
+                                        FROM calls
+                                        WHERE channel_id = $1
+                                        "#,
+                                        channel_id_timeout
+                                    )
+                                    .fetch_all(db_pool_timeout.get_ref())
+                                    .await;
+
+                                    let current_calls = match current_calls_result {
+                                        Ok(c) => c,
+                                        Err(e) => {
+                                            error!(
+                                                "Failed to check call status for timeout on channel {}: {}",
+                                                channel_id_timeout, e
+                                            );
+                                            return;
+                                        }
+                                    };
+
+                                    if current_calls.is_empty() {
+                                        info!(
+                                            "Call for channel {} no longer exists - skipping timeout",
+                                            channel_id_timeout
+                                        );
+                                        return;
+                                    }
+
+                                    // Check if any call is still ringing (if all are accepted/ended, skip)
+                                    let still_ringing =
+                                        current_calls.iter().any(|c| c.status == "ringing");
+
+                                    if !still_ringing {
+                                        info!(
+                                            "Call for channel {} is no longer ringing (status: {:?}) - skipping timeout",
+                                            channel_id_timeout,
+                                            current_calls.iter().map(|c| &c.status).collect::<Vec<_>>()
+                                        );
+                                        return;
+                                    }
+
+                                    // Call is still ringing after timeout duration - automatically end it
+                                    warn!(
+                                        "Call timeout: Channel {} still ringing after {} seconds - automatically ending call",
+                                        channel_id_timeout, CALL_TIMEOUT_SECONDS
+                                    );
+
+                                    // Update call status to "ended" in database
+                                    if let Err(e) = call_service_timeout
+                                        .update_call_status(&channel_id_timeout, "ended")
+                                        .await
+                                    {
+                                        error!(
+                                            "Failed to update call status to ended after timeout: {}",
+                                            e
+                                        );
+                                        return;
+                                    }
+
+                                    // Collect all participant IDs (caller + all callees)
+                                    let mut participant_ids: std::collections::HashSet<String> =
+                                        std::collections::HashSet::new();
+                                    participant_ids.insert(caller_id_timeout.clone());
+                                    for callee_id in &all_callees_timeout {
+                                        participant_ids.insert(callee_id.clone());
+                                    }
+
+                                    let participants: Vec<String> =
+                                        participant_ids.into_iter().collect();
+
+                                    info!(
+                                        "Call timeout: Notifying {} participant(s) that call {} has timed out",
+                                        participants.len(),
+                                        channel_id_timeout
+                                    );
+
+                                    // Send CallEnded message to ALL participants with timeout indication
+                                    let mut notified_count = 0;
+                                    let mut failed_count = 0;
+
+                                    for participant_id in &participants {
+                                        if let Some(addr) = user_map_timeout.get(participant_id) {
+                                            let call_ended = WsOutgoingMessage::CallEnded {
+                                                channel_id: channel_id_timeout.clone(),
+                                                ended_by: "system".to_string(), // System timeout
+                                            };
+
+                                            if let Ok(json) = serde_json::to_string(&call_ended) {
+                                                info!(
+                                                    "Sending call_ended (timeout) to participant {}",
+                                                    participant_id
+                                                );
+                                                addr.do_send(SendText(json));
+                                                notified_count += 1;
+                                            } else {
+                                                error!(
+                                                    "Failed to serialize CallEnded message for participant {}",
+                                                    participant_id
+                                                );
+                                                failed_count += 1;
+                                            }
+                                        } else {
+                                            warn!(
+                                                "Participant {} not connected via WebSocket, cannot send call_ended (timeout)",
+                                                participant_id
+                                            );
+                                            failed_count += 1;
+                                        }
+                                    }
+
+                                    info!(
+                                        "Call timeout notification complete for channel {} - notified: {}, failed: {}, total: {}",
+                                        channel_id_timeout, notified_count, failed_count, participants.len()
+                                    );
+
+                                    // Clean up call_request from map
+                                    call_request_map_timeout.remove(&channel_id_timeout);
+                                });
+                            });
+                        }
+                        WsIncomingMessage::UpdateCallStatus { channel_id, status } => {
+                            let call_service = self.call_service.clone();
+                            let user_map = self.user_map.clone();
+                            let call_request_map = self.call_request_map.clone();
+                            let db_pool = self.db_pool.clone();
+                            let config = self.config.clone();
+                            let channel_id_clone = channel_id.clone();
+                            let status_clone = status.clone();
+                            let user_id_clone = self.user_id.clone();
+
+                            info!(
+                                "UpdateCallStatus received: channel_id={}, status={}, user_id={}",
+                                channel_id, status, user_id_clone
+                            );
+
+                            // If call is being accepted, generate LiveKit tokens for all participants
+                            if status_clone == "accepted" {
+                                let api_key = env::var("LIVEKIT_API_KEY")
+                                    .unwrap_or_else(|_| "devkey".to_string());
+                                let api_secret = env::var("LIVEKIT_API_SECRET")
+                                    .unwrap_or_else(|_| "devsecret".to_string());
+                                let ttl_secs: Option<u64> = env::var("LIVEKIT_ROOM_TTL_SECS")
+                                    .ok()
+                                    .and_then(|v| v.parse().ok());
+
+                                // Update call status in DB and fetch all calls for this channel_id
+                                let call_service_clone = call_service.clone();
+                                let call_request_map_clone = call_request_map.clone();
+                                let config_clone = config.clone();
+                                actix_rt::spawn(async move {
+                                    // Retrieve call_request from map
+                                    let call_request_for_accepted = call_request_map_clone
+                                        .get(&channel_id_clone)
+                                        .map(|entry| entry.value().clone())
+                                        .flatten();
+                                    // Update all call records for this channel_id to "accepted"
+                                    // This uses atomic update - only first person to accept wins
+                                    match call_service_clone
+                                        .update_call_status(&channel_id_clone, "accepted")
+                                        .await
+                                    {
+                                        Ok(_) => {
+                                            info!(
+                                                "Call accepted by user {} for channel {}",
+                                                user_id_clone, channel_id_clone
+                                            );
+                                        }
+                                        Err(e) => {
+                                            // Check if error is because call was already accepted
+                                            if e.to_string().contains("already been accepted") {
+                                                warn!(
+                                                    "Call for channel {} was already accepted by someone else",
+                                                    channel_id_clone
+                                                );
+                                                // Notify the user that call was already answered
+                                                if let Some(addr) = user_map.get(&user_id_clone) {
+                                                    let err = WsOutgoingMessage::Error {
+                                                        message: "This call has already been answered by someone else".to_string(),
+                                                    };
+                                                    if let Ok(json) = serde_json::to_string(&err) {
+                                                        addr.do_send(SendText(json));
+                                                    }
+                                                }
+                                            } else {
+                                                error!("Failed to update call status: {}", e);
+                                            }
+                                            return;
+                                        }
+                                    }
+
+                                    // Fetch all calls with this channel_id to get all participants
+                                    let calls_result: Result<Vec<_>, _> = sqlx::query_as!(
+                                        crate::models::call::call::Call,
+                                        r#"
+                                        SELECT id, caller_id, callee_id, call_type, channel_id, token, status, store_id,
+                                               intent_type as "intent_type: _", request_description, urgency_level as "urgency_level: _",
+                                               is_one_time, location_type as "location_type: _", frequency_type as "frequency_type: _",
+                                               questionnaire_confirmed, created_at
+                                        FROM calls
+                                        WHERE channel_id = $1
+                                        "#,
+                                        channel_id_clone
+                                    )
+                                    .fetch_all(db_pool.get_ref())
+                                    .await;
+
+                                    let calls = match calls_result {
+                                        Ok(c) => c,
+                                        Err(e) => {
+                                            error!(
+                                                "Failed to fetch calls for channel_id {}: {}",
+                                                channel_id_clone, e
+                                            );
+                                            return;
+                                        }
+                                    };
+
+                                    if calls.is_empty() {
+                                        warn!("No calls found for channel_id {}", channel_id_clone);
+                                        return;
+                                    }
+
+                                    // Collect all unique participant IDs (caller + all callees)
+                                    let mut participant_ids: std::collections::HashSet<String> =
+                                        std::collections::HashSet::new();
+                                    let caller_id = &calls[0].caller_id;
+                                    participant_ids.insert(caller_id.clone());
+
+                                    for call in &calls {
+                                        participant_ids.insert(call.callee_id.clone());
+                                    }
+
+                                    let participants: Vec<String> =
+                                        participant_ids.into_iter().collect();
+                                    info!(
+                                        "Call accepted - generating tokens for participants: {:?}",
+                                        participants
+                                    );
+
+                                    // Fetch profile information for all participants
+                                    // Check which callees were called via store (by checking calls table)
+                                    // If a callee was called via store/product, we'll use store info instead of user info
+                                    let mut participant_profiles: Vec<ParticipantProfile> =
+                                        Vec::new();
+                                    for participant_id in &participants {
+                                        // Check if this participant is a callee (not caller)
+                                        let is_callee =
+                                            calls.iter().any(|c| c.callee_id == *participant_id);
+
+                                        // If callee, check if they were called via a store/product
+                                        // by checking the stored store_id in the calls table
+                                        if is_callee {
+                                            // Find the call record for this callee to get the store_id
+                                            let call_record = calls
+                                                .iter()
+                                                .find(|c| c.callee_id == *participant_id);
+
+                                            // Check if this call has a store_id (was called via store/product)
+                                            if let Some(call) = call_record {
+                                                if let Some(ref stored_store_id) = call.store_id {
+                                                    // This callee was called via a specific store
+                                                    // Fetch store info using the stored store_id
+                                                    let store_result: Result<
+                                                        Option<(String, Option<String>)>,
+                                                        _,
+                                                    > = sqlx::query(
+                                                        r#"
+                                                        SELECT id::text as store_id, logo_image_id
+                                                        FROM stores
+                                                        WHERE id::text = $1 AND status = 'active'
+                                                        LIMIT 1
+                                                        "#,
+                                                    )
+                                                    .bind(stored_store_id)
+                                                    .map(|row: sqlx::postgres::PgRow| {
+                                                        let store_id: String = row.get("store_id");
+                                                        let logo_image_id: Option<String> =
+                                                            row.get("logo_image_id");
+                                                        (store_id, logo_image_id)
+                                                    })
+                                                    .fetch_optional(db_pool.get_ref())
+                                                    .await;
+
+                                                    match store_result {
+                                                        Ok(Some((store_id, logo_image_id))) => {
+                                                            // Fetch store name
+                                                            let store_name_result: Result<Option<String>, _> = sqlx::query_scalar(
+                                                                "SELECT name FROM stores WHERE id::text = $1 AND status = 'active'"
+                                                            )
+                                                            .bind(&store_id)
+                                                            .fetch_optional(db_pool.get_ref())
+                                                            .await;
+
+                                                            match store_name_result {
+                                                                Ok(Some(store_name)) => {
+                                                                    // Use store info instead of user info
+                                                                    let store_image_url =
+                                                                        logo_image_id.as_ref().map(
+                                                                            |image_id| {
+                                                                                format!(
+                                                                                "{}/{}/public",
+                                                                                config_clone
+                                                                                    .cloudflare
+                                                                                    .delivery_url,
+                                                                                image_id
+                                                                            )
+                                                                            },
+                                                                        );
+
+                                                                    participant_profiles.push(
+                                                                        ParticipantProfile {
+                                                                            user_id: participant_id
+                                                                                .clone(),
+                                                                            name: Some(
+                                                                                store_name.clone(),
+                                                                            ),
+                                                                            full_name: Some(
+                                                                                store_name,
+                                                                            ),
+                                                                            profile_image_url:
+                                                                                store_image_url,
+                                                                            store_id: Some(
+                                                                                store_id.clone(),
+                                                                            ),
+                                                                        },
+                                                                    );
+                                                                    continue;
+                                                                }
+                                                                _ => {
+                                                                    // Fall through to user info
+                                                                }
+                                                            }
+                                                        }
+                                                        _ => {
+                                                            // Store not found or inactive, fall through to user info
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        // Fetch user info (for caller or callee who wasn't called via store)
+                                        let profile_result: Result<User, _> = sqlx::query_as::<_, User>(
+                                            "SELECT * FROM users WHERE id::text = $1 AND status = 'active' LIMIT 1"
+                                        )
+                                        .bind(participant_id)
+                                        .fetch_optional(db_pool.get_ref())
+                                        .await
+                                        .and_then(|opt| {
+                                            opt.ok_or_else(|| sqlx::Error::RowNotFound)
+                                        });
+
+                                        match profile_result {
+                                            Ok(user) => {
+                                                let full_name =
+                                                    match (&user.first_name, &user.last_name) {
+                                                        (Some(first), Some(last)) => {
+                                                            format!("{} {}", first, last)
+                                                        }
+                                                        (Some(first), None) => first.clone(),
+                                                        (None, Some(last)) => last.clone(),
+                                                        (None, None) => "Unknown".to_string(),
+                                                    };
+                                                let name =
+                                                    user.first_name.clone().unwrap_or_else(|| {
+                                                        user.last_name.clone().unwrap_or_else(
+                                                            || "Unknown".to_string(),
+                                                        )
+                                                    });
+
+                                                // Build profile image URL if profile_image_id exists
+                                                let profile_image_url = user
+                                                    .profile_image_id
+                                                    .as_ref()
+                                                    .map(|image_id| {
+                                                        format!(
+                                                            "{}/{}/public",
+                                                            config_clone.cloudflare.delivery_url,
+                                                            image_id
+                                                        )
+                                                    });
+
+                                                // Check if this participant was called via store by checking the call record
+                                                let store_id_for_participant = if is_callee {
+                                                    calls
+                                                        .iter()
+                                                        .find(|c| c.callee_id == *participant_id)
+                                                        .and_then(|c| c.store_id.as_ref())
+                                                        .map(|sid| sid.to_string())
+                                                } else {
+                                                    None
+                                                };
+
+                                                participant_profiles.push(ParticipantProfile {
+                                                    user_id: participant_id.clone(),
+                                                    name: Some(name),
+                                                    full_name: Some(full_name),
+                                                    profile_image_url,
+                                                    store_id: store_id_for_participant,
+                                                });
+                                            }
+                                            Err(e) => {
+                                                warn!("Failed to fetch profile for participant {}: {}", participant_id, e);
+                                                // Still add participant with minimal info
+                                                // Check if this participant was called via store
+                                                let store_id_for_participant = if is_callee {
+                                                    calls
+                                                        .iter()
+                                                        .find(|c| c.callee_id == *participant_id)
+                                                        .and_then(|c| c.store_id.as_ref())
+                                                        .map(|sid| sid.to_string())
+                                                } else {
+                                                    None
+                                                };
+
+                                                participant_profiles.push(ParticipantProfile {
+                                                    user_id: participant_id.clone(),
+                                                    name: None,
+                                                    full_name: None,
+                                                    profile_image_url: None,
+                                                    store_id: store_id_for_participant,
+                                                });
+                                            }
+                                        }
+                                    }
+
+                                    info!(
+                                        "Fetched profiles for {} participant(s)",
+                                        participant_profiles.len()
+                                    );
+
+                                    // Generate LiveKit tokens for all participants
+                                    for participant_id in &participants {
+                                        let token_result = LiveKitTokenService::create_token(
+                                            &api_key,
+                                            &api_secret,
+                                            participant_id,
+                                            &channel_id_clone,
+                                            ttl_secs,
+                                        );
+
+                                        match token_result {
+                                            Ok(token) => {
+                                                // Send CallAccepted message to each participant
+                                                if let Some(addr) = user_map.get(participant_id) {
+                                                    let call_accepted =
+                                                        WsOutgoingMessage::CallAccepted {
+                                                            channel_id: channel_id_clone.clone(),
+                                                            token: token.clone(),
+                                                            participants: participants.clone(),
+                                                            participant_profiles:
+                                                                participant_profiles.clone(),
+                                                            call_request: call_request_for_accepted
+                                                                .clone(),
+                                                        };
+
+                                                    if let Ok(json) =
+                                                        serde_json::to_string(&call_accepted)
+                                                    {
+                                                        info!("Sending call_accepted to participant {}", participant_id);
+                                                        addr.do_send(SendText(json));
+                                                    }
+                                                } else {
+                                                    warn!("Participant {} not connected via WebSocket", participant_id);
+                                                }
+                                            }
+                                            Err(e) => {
+                                                error!(
+                                                    "Failed to generate LiveKit token for participant {}: {}",
+                                                    participant_id, e
+                                                );
+                                            }
+                                        }
+                                    }
+                                });
+                            } else if status_clone == "ended" {
+                                // Notify all participants that the call has ended
+                                // This works for both ringing and active calls
+                                let user_map_clone = user_map.clone();
+                                let call_request_map_clone = call_request_map.clone();
+                                let db_pool_clone = db_pool.clone();
+                                let call_service_clone = call_service.clone();
+                                let config_clone = config.clone();
+                                let ended_by = user_id_clone.clone();
+
+                                actix_rt::spawn(async move {
+                                    // First, fetch current call state to log what state we're ending from
+                                    let current_calls_result: Result<Vec<_>, _> = sqlx::query_as!(
+                                        crate::models::call::call::Call,
+                                        r#"
+                                        SELECT id, caller_id, callee_id, call_type, channel_id, token, status, store_id,
+                                               intent_type as "intent_type: _", request_description, urgency_level as "urgency_level: _",
+                                               is_one_time, location_type as "location_type: _", frequency_type as "frequency_type: _",
+                                               questionnaire_confirmed, created_at
+                                        FROM calls
+                                        WHERE channel_id = $1
+                                        "#,
+                                        channel_id_clone
+                                    )
+                                    .fetch_all(db_pool_clone.get_ref())
+                                    .await;
+
+                                    let current_calls = match current_calls_result {
+                                        Ok(c) => {
+                                            if c.is_empty() {
+                                                warn!("No calls found for channel_id {} - cannot end call", channel_id_clone);
+                                                return;
+                                            }
+                                            c
+                                        }
+                                        Err(e) => {
+                                            error!(
+                                                "Failed to fetch calls for channel_id {}: {}",
+                                                channel_id_clone, e
+                                            );
+                                            return;
+                                        }
+                                    };
+
+                                    // Log the current call state before ending (ringing, accepted, etc.)
+                                    let call_states: Vec<&str> =
+                                        current_calls.iter().map(|c| c.status.as_str()).collect();
+                                    info!(
+                                        "Ending call in channel {} - current states: {:?}, ended_by: {}",
+                                        channel_id_clone, call_states, ended_by
+                                    );
+
+                                    // Collect all unique participant IDs (caller + all callees) before updating
+                                    let mut participant_ids: std::collections::HashSet<String> =
+                                        std::collections::HashSet::new();
+                                    let caller_id = &current_calls[0].caller_id;
+                                    participant_ids.insert(caller_id.clone());
+
+                                    for call in &current_calls {
+                                        participant_ids.insert(call.callee_id.clone());
+                                    }
+
+                                    // Verify that the user ending the call is actually a participant
+                                    if !participant_ids.contains(&ended_by) {
+                                        warn!(
+                                            "User {} attempted to end call {} but is not a participant. Participants: {:?}",
+                                            ended_by, channel_id_clone, participant_ids
+                                        );
+                                        // Still allow it for now, but log the warning
+                                    }
+
+                                    // Update call status in DB to "ended"
+                                    if let Err(e) = call_service_clone
+                                        .update_call_status(&channel_id_clone, "ended")
+                                        .await
+                                    {
+                                        error!("Failed to update call status to ended: {}", e);
+                                        return;
+                                    }
+
+                                    let participants: Vec<String> =
+                                        participant_ids.into_iter().collect();
+
+                                    info!(
+                                        "Call ended by {} in channel {} - notifying {} participant(s): {:?}",
+                                        ended_by, channel_id_clone, participants.len(), participants
+                                    );
+
+                                    // Send CallEnded message to ALL participants (both caller and all callees)
+                                    // This ensures that whether the call is in "ringing" or "active" state,
+                                    // all participants are notified when someone ends it
+                                    let mut notified_count = 0;
+                                    let mut failed_count = 0;
+
+                                    for participant_id in &participants {
+                                        // Skip sending to the user who ended the call (they already know)
+                                        // Actually, we should send it to everyone so they can update their UI consistently
+                                        if let Some(addr) = user_map_clone.get(participant_id) {
+                                            let call_ended = WsOutgoingMessage::CallEnded {
+                                                channel_id: channel_id_clone.clone(),
+                                                ended_by: ended_by.clone(),
+                                            };
+
+                                            if let Ok(json) = serde_json::to_string(&call_ended) {
+                                                info!(
+                                                    "Sending call_ended to participant {} (channel: {})",
+                                                    participant_id, channel_id_clone
+                                                );
+                                                addr.do_send(SendText(json));
+                                                notified_count += 1;
+                                            } else {
+                                                error!("Failed to serialize CallEnded message for participant {}", participant_id);
+                                                failed_count += 1;
+                                            }
+                                        } else {
+                                            warn!(
+                                                "Participant {} not connected via WebSocket, cannot send call_ended (channel: {})",
+                                                participant_id, channel_id_clone
+                                            );
+                                            failed_count += 1;
+                                        }
+                                    }
+
+                                    info!(
+                                        "Call ended notification complete for channel {} - notified: {}, failed: {}, total: {}",
+                                        channel_id_clone, notified_count, failed_count, participants.len()
+                                    );
+
+                                    // Process call queue for stores involved in this call
+                                    // Check which stores were involved (from store_id in calls)
+                                    let store_ids: Vec<String> = current_calls
+                                        .iter()
+                                        .filter_map(|c| c.store_id.clone())
+                                        .collect::<std::collections::HashSet<String>>()
+                                        .into_iter()
+                                        .collect();
+
+                                    if !store_ids.is_empty() {
+                                        let call_queue_service = CallQueueService::new(
+                                            db_pool_clone.get_ref().clone(),
+                                            config_clone.get_ref().clone(),
+                                        );
+                                        let call_settings_service = CallSettingsService::new(
+                                            db_pool_clone.get_ref().clone(),
+                                            config_clone.get_ref().clone(),
+                                        );
+
+                                        for store_id_str in store_ids {
+                                            let store_id_uuid = match Uuid::parse_str(&store_id_str)
+                                            {
+                                                Ok(uuid) => uuid,
+                                                Err(_) => continue,
+                                            };
+
+                                            // Get store owner's call settings
+                                            let store_owner_id = match crate::utils::ws::get_store_owner_id_from_uuid(
+                                                db_pool_clone.get_ref(),
+                                                store_id_uuid,
+                                            )
+                                            .await
+                                            {
+                                                Ok(owner_id) => owner_id.to_string(),
+                                                Err(_) => continue,
+                                            };
+
+                                            if let Ok(Some(settings)) = call_settings_service
+                                                .get_call_settings(
+                                                    Uuid::parse_str(&store_owner_id)
+                                                        .unwrap_or_else(|_| Uuid::nil()),
+                                                )
+                                                .await
+                                            {
+                                                if settings.call_waiting_enabled {
+                                                    // Get next call from queue
+                                                    if let Ok(Some(queue_entry)) =
+                                                        call_queue_service
+                                                            .get_next_queued_call(store_id_uuid)
+                                                            .await
+                                                    {
+                                                        info!(
+                                                            "Found queued call for store_id: {}, queue_id: {}, caller_id: {}",
+                                                            store_id_str, queue_entry.id, queue_entry.caller_id
+                                                        );
+
+                                                        // Determine which team member should receive this call
+                                                        // Check routing settings first
+                                                        let call_routing_service =
+                                                            CallRoutingService::new(
+                                                                db_pool_clone.get_ref().clone(),
+                                                                config_clone.get_ref().clone(),
+                                                            );
+
+                                                        let target_recipients =
+                                                            if let Some(intent) =
+                                                                queue_entry.intent_type
+                                                            {
+                                                                // Get routed team members for this intent
+                                                                match call_routing_service
+                                                                .get_routed_team_member_user_ids(
+                                                                    store_id_uuid,
+                                                                    intent,
+                                                                )
+                                                                .await
+                                                            {
+                                                                Ok(user_ids)
+                                                                    if !user_ids.is_empty() =>
+                                                                {
+                                                                    user_ids
+                                                                        .into_iter()
+                                                                        .map(|id| id.to_string())
+                                                                        .collect()
+                                                                }
+                                                                _ => {
+                                                                    // Default to store owner
+                                                                    vec![store_owner_id.clone()]
+                                                                }
+                                                            }
+                                                            } else {
+                                                                // No intent type - default to store owner
+                                                                vec![store_owner_id.clone()]
+                                                            };
+
+                                                        // Find an available recipient (not busy)
+                                                        let mut available_recipient = None;
+                                                        for recipient_id in &target_recipients {
+                                                            match call_queue_service
+                                                                .is_user_busy(recipient_id)
+                                                                .await
+                                                            {
+                                                                Ok(false) => {
+                                                                    available_recipient =
+                                                                        Some(recipient_id.clone());
+                                                                    break;
+                                                                }
+                                                                _ => continue,
+                                                            }
+                                                        }
+
+                                                        if let Some(callee_id) = available_recipient
+                                                        {
+                                                            // Generate channel_id for this queued call
+                                                            let queue_channel_id =
+                                                                Uuid::new_v4().to_string();
+
+                                                            // Update queue entry
+                                                            match call_queue_service
+                                                                .connect_queued_call(
+                                                                    queue_entry.id,
+                                                                    &callee_id,
+                                                                    &queue_channel_id,
+                                                                )
+                                                                .await
+                                                            {
+                                                                Ok(_) => {
+                                                                    info!(
+                                                                        "Connecting queued call {} to callee {} for store {}",
+                                                                        queue_entry.id, callee_id, store_id_str
+                                                                    );
+
+                                                                    // Fetch caller info
+                                                                    let caller_user_result: Result<User, _> = sqlx::query_as::<_, User>(
+                                                                        "SELECT * FROM users WHERE id::text = $1 AND status = 'active' LIMIT 1"
+                                                                    )
+                                                                    .bind(&queue_entry.caller_id)
+                                                                    .fetch_optional(db_pool_clone.get_ref())
+                                                                    .await
+                                                                    .and_then(|opt| {
+                                                                        opt.ok_or_else(|| sqlx::Error::RowNotFound)
+                                                                    });
+
+                                                                    let (
+                                                                        caller_name,
+                                                                        caller_full_name,
+                                                                        caller_profile_image_url,
+                                                                    ) = match caller_user_result {
+                                                                        Ok(user) => {
+                                                                            let full_name = match (
+                                                                                &user.first_name,
+                                                                                &user.last_name,
+                                                                            ) {
+                                                                                (
+                                                                                    Some(first),
+                                                                                    Some(last),
+                                                                                ) => format!(
+                                                                                    "{} {}",
+                                                                                    first, last
+                                                                                ),
+                                                                                (
+                                                                                    Some(first),
+                                                                                    None,
+                                                                                ) => first.clone(),
+                                                                                (
+                                                                                    None,
+                                                                                    Some(last),
+                                                                                ) => last.clone(),
+                                                                                (None, None) => {
+                                                                                    "Unknown"
+                                                                                        .to_string()
+                                                                                }
+                                                                            };
+                                                                            let name = user.first_name.clone().unwrap_or_else(|| {
+                                                                                    user.last_name.clone().unwrap_or_else(|| "Unknown".to_string())
+                                                                                });
+                                                                            let profile_image_url = user.profile_image_id.as_ref().map(|image_id| {
+                                                                                    format!("{}/{}/public", config_clone.cloudflare.delivery_url, image_id)
+                                                                                });
+                                                                            (
+                                                                                Some(name),
+                                                                                Some(full_name),
+                                                                                profile_image_url,
+                                                                            )
+                                                                        }
+                                                                        Err(_) => {
+                                                                            (None, None, None)
+                                                                        }
+                                                                    };
+
+                                                                    // Send IncomingCall to the team member
+                                                                    if let Some(addr) =
+                                                                        user_map_clone
+                                                                            .get(&callee_id)
+                                                                    {
+                                                                        let incoming_call = WsOutgoingMessage::IncomingCall {
+                                                                            caller_id: queue_entry.caller_id.clone(),
+                                                                            caller_name: caller_name.clone(),
+                                                                            caller_full_name: caller_full_name.clone(),
+                                                                            caller_profile_image_url: caller_profile_image_url.clone(),
+                                                                            call_type: "audio".to_string(), // Default, can be enhanced
+                                                                            channel_id: queue_channel_id.clone(),
+                                                                            status: "ringing".to_string(),
+                                                                            token: None,
+                                                                            call_request: queue_entry.request_description.clone(),
+                                                                            store_id: Some(store_id_str.clone()),
+                                                                            intent_type: queue_entry.intent_type.map(|i| match i {
+                                                                                CallIntentType::BrowsingInquiry => "browsing_inquiry".to_string(),
+                                                                                CallIntentType::ReadyToBuy => "ready_to_buy".to_string(),
+                                                                                CallIntentType::Enquiry => "enquiry".to_string(),
+                                                                            }),
+                                                                            request_description: queue_entry.request_description.clone(),
+                                                                            urgency_level: queue_entry.urgency_level.map(|u| match u {
+                                                                                CallUrgencyLevel::VeryUrgent => "very_urgent".to_string(),
+                                                                                CallUrgencyLevel::SomewhatUrgent => "somewhat_urgent".to_string(),
+                                                                                CallUrgencyLevel::NotUrgent => "not_urgent".to_string(),
+                                                                            }),
+                                                                            is_one_time: queue_entry.is_one_time,
+                                                                            location_type: queue_entry.location_type.map(|l| match l {
+                                                                                CallLocationType::Home => "home".to_string(),
+                                                                                CallLocationType::Office => "office".to_string(),
+                                                                                CallLocationType::Other => "other".to_string(),
+                                                                            }),
+                                                                            frequency_type: queue_entry.frequency_type.map(|f| match f {
+                                                                                CallFrequencyType::Once => "once".to_string(),
+                                                                                CallFrequencyType::Occasionally => "occasionally".to_string(),
+                                                                                CallFrequencyType::VeryOften => "very_often".to_string(),
+                                                                            }),
+                                                                        };
+
+                                                                        if let Ok(json) =
+                                                                            serde_json::to_string(
+                                                                                &incoming_call,
+                                                                            )
+                                                                        {
+                                                                            info!("Sending queued call notification to {}", callee_id);
+                                                                            addr.do_send(SendText(
+                                                                                json,
+                                                                            ));
+                                                                        }
+
+                                                                        // Create call record in database
+                                                                        let _ = call_service_clone
+                                                                            .insert_call(
+                                                                                &queue_entry.caller_id,
+                                                                                &callee_id,
+                                                                                "audio",
+                                                                                &queue_channel_id,
+                                                                                "",
+                                                                                Some(&store_id_str),
+                                                                                queue_entry.intent_type.map(|i| match i {
+                                                                                    CallIntentType::BrowsingInquiry => "browsing_inquiry",
+                                                                                    CallIntentType::ReadyToBuy => "ready_to_buy",
+                                                                                    CallIntentType::Enquiry => "enquiry",
+                                                                                }),
+                                                                                queue_entry.request_description.as_deref(),
+                                                                                queue_entry.urgency_level.map(|u| match u {
+                                                                                    CallUrgencyLevel::VeryUrgent => "very_urgent",
+                                                                                    CallUrgencyLevel::SomewhatUrgent => "somewhat_urgent",
+                                                                                    CallUrgencyLevel::NotUrgent => "not_urgent",
+                                                                                }),
+                                                                                queue_entry.is_one_time,
+                                                                                queue_entry.location_type.map(|l| match l {
+                                                                                    CallLocationType::Home => "home",
+                                                                                    CallLocationType::Office => "office",
+                                                                                    CallLocationType::Other => "other",
+                                                                                }),
+                                                                                queue_entry.frequency_type.map(|f| match f {
+                                                                                    CallFrequencyType::Once => "once",
+                                                                                    CallFrequencyType::Occasionally => "occasionally",
+                                                                                    CallFrequencyType::VeryOften => "very_often",
+                                                                                }),
+                                                                                true, // questionnaire_confirmed
+                                                                            )
+                                                                            .await;
+                                                                    }
+                                                                }
+                                                                Err(e) => {
+                                                                    warn!(
+                                                                        "Failed to connect queued call {}: {}",
+                                                                        queue_entry.id, e
+                                                                    );
+                                                                }
+                                                            }
+                                                        } else {
+                                                            info!(
+                                                                "No available recipients for queued call {} in store {}",
+                                                                queue_entry.id, store_id_str
+                                                            );
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Clean up call_request from map
+                                    call_request_map_clone.remove(&channel_id_clone);
+                                });
+                            } else {
+                                // For other statuses (declined), just update the DB
+                                let call_service_clone = call_service.clone();
+                                actix_rt::spawn(async move {
+                                    let _ = call_service_clone
+                                        .update_call_status(&channel_id_clone, &status_clone)
+                                        .await;
+                                });
+                            }
+                        }
+                    }
+                } else {
+                    warn!("Invalid message format from {}: {}", self.user_id, text);
+                    let err = WsOutgoingMessage::Error {
+                        message: "Invalid message format".to_string(),
+                    };
+                    if let Ok(json) = serde_json::to_string(&err) {
+                        ctx.text(json);
+                    }
+                }
+            }
+            Ok(ws::Message::Binary(_)) => {
+                warn!("Received unexpected binary message from {}", self.user_id);
+            }
+            Ok(ws::Message::Close(_)) => {
+                info!("WebSocket closing for {}", self.user_id);
+                ctx.stop()
+            }
+            Err(e) => {
+                error!("WebSocket error for {}: {:?}", self.user_id, e);
+            }
+            _ => {}
+        }
+    }
+}
+
+// WebSocket handshake and actor start
+pub async fn ws_index(
+    req: HttpRequest,
+    stream: web::Payload,
+    user_map: web::Data<UserConnMap>,
+    call_request_map: web::Data<CallRequestMap>,
+    call_service: web::Data<Arc<CallService>>,
+    db_pool: web::Data<DbPool>,
+    redis: web::Data<RedisClient>,
+    config: web::Data<Config>,
+    assignment_service: web::Data<Arc<ChatAssignmentService>>,
+    query: web::Query<std::collections::HashMap<String, String>>,
+) -> Result<HttpResponse, Error> {
+    // Log connection attempt for debugging React Native issues
+    let user_agent = req
+        .headers()
+        .get("user-agent")
+        .and_then(|h| h.to_str().ok())
+        .unwrap_or("unknown");
+    let origin = req
+        .headers()
+        .get("origin")
+        .and_then(|h| h.to_str().ok())
+        .unwrap_or("none");
+
+    let is_react_native = user_agent.contains("ReactNative")
+        || user_agent.contains("okhttp") // Android WebSocket library
+        || user_agent.contains("CFNetwork") // iOS WebSocket library
+        || origin == "none"; // React Native often doesn't send Origin
+
+    info!(
+        "WebSocket connection attempt - User-Agent: {}, Origin: {}, React Native: {}, Headers: {:?}, Query: {:?}, URI: {}",
+        user_agent,
+        origin,
+        is_react_native,
+        req.headers(),
+        query,
+        req.uri()
+    );
+
+    // Try to get user_id from query parameter first (for backward compatibility)
+    let user_id = if let Some(user_id) = query.get("user_id") {
+        user_id.clone()
+    } else if let Some(token) = query.get("token") {
+        // Authenticate using JWT token
+        let jwt_service = JwtService::new(
+            config.auth.jwt_secret.clone(),
+            config.auth.session_duration_hours,
+        );
+
+        match jwt_service.validate_token(token) {
+            Ok(token_data) => {
+                info!("WebSocket authenticated user: {}", token_data.claims.sub);
+                token_data.claims.sub
+            }
+            Err(e) => {
+                error!("WebSocket authentication failed: {}", e);
+                return Ok(HttpResponse::Unauthorized().json(serde_json::json!({
+                    "error": "Invalid or expired token",
+                    "details": format!("{}", e)
+                })));
+            }
+        }
+    } else {
+        error!("WebSocket connection requires either user_id or token parameter");
+        return Ok(HttpResponse::BadRequest().json(serde_json::json!({
+            "error": "Missing user_id or token parameter",
+            "hint": "Add ?token=YOUR_JWT_TOKEN or ?user_id=USER_ID to the WebSocket URL"
+        })));
+    };
+
+    let ws = MyWebSocket {
+        user_id: user_id.clone(),
+        user_map: user_map.get_ref().clone(),
+        call_request_map: call_request_map.get_ref().clone(),
+        call_service: call_service.clone(),
+        db_pool: db_pool.clone(),
+        redis: redis.clone(),
+        config: config.clone(),
+        assignment_service: assignment_service.clone(),
+        hb: Instant::now(),
+    };
+
+    // Start WebSocket connection
+    match ws::start(ws, &req, stream) {
+        Ok(response) => {
+            info!(
+                "WebSocket handshake successful for user: {} (React Native: {})",
+                user_id, is_react_native
+            );
+            Ok(response)
+        }
+        Err(e) => {
+            error!(
+                "WebSocket handshake failed for user: {} (React Native: {}) - Error: {:?}, Headers: {:?}",
+                user_id, is_react_native, e, req.headers()
+            );
+            // Return a more descriptive error for debugging
+            Err(actix_web::error::ErrorInternalServerError(format!(
+                "WebSocket handshake failed: {:?}. Check server logs for details.",
+                e
+            )))
+        }
+    }
+}
+
+pub async fn get_call_by_channel_id_handler(
+    path: actix_web::web::Path<String>,
+    call_service: actix_web::web::Data<std::sync::Arc<crate::services::call_service::CallService>>,
+) -> actix_web::Result<actix_web::HttpResponse> {
+    let channel_id = path.into_inner();
+    log::info!(
+        "get_call_by_channel_id_handler called with channel_id: {}",
+        channel_id
+    );
+    match call_service.get_call_by_channel_id(&channel_id).await {
+        Ok(call) => {
+            log::info!("Call found for channel_id: {}", channel_id);
+            Ok(actix_web::HttpResponse::Ok().json(call))
+        }
+        Err(e) => {
+            log::error!("Error fetching call for channel_id {}: {}", channel_id, e);
+            Ok(actix_web::HttpResponse::InternalServerError().body(format!("Error: {}", e)))
+        }
+    }
+}
+
+/// Helper function to send chat message notification via WebSocket
+/// This can be called from chat handlers to notify recipients of new messages
+pub fn send_chat_message_notification(
+    user_map: &UserConnMap,
+    recipient_id: &str,
+    message: WsOutgoingMessage,
+) {
+    if let Some(addr) = user_map.get(recipient_id) {
+        match serde_json::to_string(&message) {
+            Ok(json) => {
+                info!(
+                    "Sending chat message notification via WebSocket to recipient {}",
+                    recipient_id
+                );
+                addr.do_send(SendText(json));
+            }
+            Err(e) => {
+                error!(
+                    "Failed to serialize chat message for WebSocket notification: {}",
+                    e
+                );
+            }
+        }
+    } else {
+        info!(
+            "Recipient {} not connected via WebSocket, skipping chat notification",
+            recipient_id
+        );
+    }
+}
+
+/// Broadcast call statistics to all connected admins
+/// This function should be called when call statistics change
+pub async fn broadcast_call_statistics_to_admins(
+    user_map: &UserConnMap,
+    db_pool: &DbPool,
+    statistics: crate::services::admin_service::CallStatistics,
+) {
+    // Get all active admin IDs from database
+    let admin_ids: Vec<Uuid> =
+        match sqlx::query_scalar!("SELECT id FROM admins WHERE status = 'active'")
+            .fetch_all(db_pool)
+            .await
+        {
+            Ok(ids) => ids,
+            Err(e) => {
+                error!("Failed to fetch admin IDs: {}", e);
+                return;
+            }
+        };
+
+    let message = WsOutgoingMessage::CallStatisticsUpdated {
+        statistics,
+        timestamp: chrono::Utc::now().to_rfc3339(),
+    };
+
+    let json_message = match serde_json::to_string(&message) {
+        Ok(json) => json,
+        Err(e) => {
+            error!("Failed to serialize call statistics message: {}", e);
+            return;
+        }
+    };
+
+    // Broadcast to all connected admins
+    let mut broadcast_count = 0;
+    for admin_id in admin_ids {
+        let admin_id_str = admin_id.to_string();
+        if let Some(addr) = user_map.get(&admin_id_str) {
+            info!("Broadcasting call statistics to admin: {}", admin_id_str);
+            addr.do_send(SendText(json_message.clone()));
+            broadcast_count += 1;
+        }
+    }
+
+    if broadcast_count > 0 {
+        info!(
+            "Broadcast call statistics to {} connected admin(s)",
+            broadcast_count
+        );
+    } else {
+        info!("No admins connected, skipping call statistics broadcast");
+    }
+}

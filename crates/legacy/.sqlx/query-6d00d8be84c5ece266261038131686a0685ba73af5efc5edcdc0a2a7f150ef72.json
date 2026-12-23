@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT \n            apns_token,\n            voip_token,\n            fcm_token,\n            platform\n        FROM user_devices\n        WHERE user_id = $1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "apns_token",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "voip_token",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "fcm_token",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "platform",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "6d00d8be84c5ece266261038131686a0685ba73af5efc5edcdc0a2a7f150ef72"
+}

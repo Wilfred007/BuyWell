@@ -1,0 +1,184 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                id, caller_id, dispatch_kind, callee_user_id, store_id, category_id, keyword_id,\n                dispatch_queue, current_attempt_index, call_type, channel_id, status,\n                intent_type, request_description, urgency_level, is_one_time, location_type,\n                frequency_type, request_images, accepted_at, declined_at, decline_reason,\n                other_reason, ended_at, ended_by, duration_seconds, terminal_reason, created_at\n            FROM call_sessions\n            WHERE channel_id = $1\n            ORDER BY id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "caller_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "dispatch_kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "callee_user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 4,
+        "name": "store_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 5,
+        "name": "category_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 6,
+        "name": "keyword_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 7,
+        "name": "dispatch_queue",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 8,
+        "name": "current_attempt_index",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 9,
+        "name": "call_type",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "channel_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "status",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "intent_type",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 13,
+        "name": "request_description",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 14,
+        "name": "urgency_level",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 15,
+        "name": "is_one_time",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 16,
+        "name": "location_type",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 17,
+        "name": "frequency_type",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 18,
+        "name": "request_images",
+        "type_info": "TextArray"
+      },
+      {
+        "ordinal": 19,
+        "name": "accepted_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 20,
+        "name": "declined_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 21,
+        "name": "decline_reason",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 22,
+        "name": "other_reason",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 23,
+        "name": "ended_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 24,
+        "name": "ended_by",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 25,
+        "name": "duration_seconds",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 26,
+        "name": "terminal_reason",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 27,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "505ad42d49bfd95505bdd6bfe5376e8004b1fcbcf01098ab9253e89655213433"
+}

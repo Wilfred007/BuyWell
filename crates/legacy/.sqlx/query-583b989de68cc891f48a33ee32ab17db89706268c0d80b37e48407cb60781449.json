@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT \n                sca.category_id,\n                scm.name\n            FROM store_category_assignments sca\n            INNER JOIN store_category_mappings scm ON sca.category_id = scm.id\n            WHERE sca.store_id = $1 AND sca.category_type = 'system'\n            ORDER BY scm.name\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "category_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      false
+    ]
+  },
+  "hash": "583b989de68cc891f48a33ee32ab17db89706268c0d80b37e48407cb60781449"
+}

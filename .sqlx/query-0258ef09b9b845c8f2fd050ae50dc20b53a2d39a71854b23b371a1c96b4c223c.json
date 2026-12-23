@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT product_id, group_id, min_selections, max_selections, created_at\n            FROM product_complimentary_groups\n            WHERE product_id = $1\n            ORDER BY group_id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "product_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "group_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "min_selections",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "max_selections",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "0258ef09b9b845c8f2fd050ae50dc20b53a2d39a71854b23b371a1c96b4c223c"
+}

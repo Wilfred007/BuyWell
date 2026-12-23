@@ -1,0 +1,55 @@
+[package]
+name = "kudicall-api"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+kudicall-common = { path = "../common" }
+kudicall-domain = { path = "../domain" }
+kudicall-app = { path = "../app" }
+
+# api depends on common, domain, and app; never on infra.
+# Only for the readiness probe's connectivity check (`SELECT 1`) — no
+# queries, no macros, no domain data. Permitted for `api`
+# (only `domain`/`app` ban `sqlx` outright); everything else in this crate
+# still reaches Postgres exclusively through app use cases.
+sqlx = { workspace = true }
+actix-web = { workspace = true }
+utoipa = { workspace = true }
+validator = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+# Money crosses this boundary as a decimal string and is parsed here, at the
+# edge, so nothing downstream has to guess what a client meant.
+rust_decimal = { workspace = true }
+tracing = { workspace = true }
+chrono = { workspace = true }
+# Phase 13 sub-step D: the WS transport itself, its message stream, and the
+# local per-replica session registry it's kept in.
+actix-ws = { workspace = true }
+dashmap = { workspace = true }
+futures-util = { workspace = true }
+# Signing the favourites list cursor (HMAC-SHA256, constant-time verify).
+# Already workspace dependencies used by infra; api only signs opaque tokens.
+hmac = { workspace = true }
+sha2 = { workspace = true }
+base64 = { workspace = true }
+# `macros` for `tokio::select!` in the per-connection heartbeat loop
+# (`crates/api/src/ws/session.rs`) — the runtime it schedules onto is
+# actix's own (`actix_web::rt::spawn`/`rt::time::interval`), not a second
+# tokio runtime. `sync`/`time` are test-only (`Notify`/`timeout` in
+# `crates/api/src/ws/fanout.rs`'s test), declared here rather than
+# duplicated under [dev-dependencies] since tokio has one feature set per
+# crate.
+tokio = { workspace = true, features = ["macros", "sync", "time"] }
+
+[dev-dependencies]
+# TestClock for the WebSocket presence tests, as in `kudicall-app`.
+kudicall-common = { path = "../common", features = ["test-support"] }
+anyhow = { workspace = true }
+# Only for the fake `RealtimeSubscriber` in `crates/api/src/ws/fanout.rs`'s
+# test — the trait itself is `#[async_trait::async_trait]`, so implementing
+# a fake for it needs the same macro.
+async-trait = { workspace = true }

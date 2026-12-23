@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE instant_product_messages\n            SET status = $1, responded_at = NOW(), response_note = $2, updated_at = NOW()\n            WHERE message_id = $3 AND status = 'pending'\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "68eaa7cc505005959e93ef9db1759b44cfb02598b240c2d59487912eaf774d7d"
+}

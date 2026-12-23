@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO group_products (group_id, product_id, created_at)\n                VALUES ($1, $2, NOW())\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "54cba19c0b626ed1e7724f7549310f6fa60bda02d5ff8c68b0b5587c876627dc"
+}

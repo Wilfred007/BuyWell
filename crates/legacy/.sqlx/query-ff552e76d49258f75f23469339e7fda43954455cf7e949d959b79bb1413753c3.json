@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT oi.id, oi.order_id, oi.product_id, oi.service_id, oi.product_name, oi.price, oi.quantity,\n               oi.line_total, oi.metadata, oi.created_at,\n               (SELECT pi.image_id FROM product_images pi WHERE pi.product_id = oi.product_id ORDER BY display_order ASC LIMIT 1) as \"product_image_id?\",\n               (SELECT si.image_id FROM service_images si WHERE si.service_id = oi.service_id ORDER BY image_order ASC LIMIT 1) as \"service_image_id?\"\n        FROM order_items oi\n        WHERE oi.order_id = ANY($1)\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "order_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "product_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "service_id",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 4,
+        "name": "product_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "price",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 6,
+        "name": "quantity",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 7,
+        "name": "line_total",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 8,
+        "name": "metadata",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 9,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 10,
+        "name": "product_image_id?",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 11,
+        "name": "service_image_id?",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "ff552e76d49258f75f23469339e7fda43954455cf7e949d959b79bb1413753c3"
+}

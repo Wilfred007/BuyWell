@@ -1,0 +1,60 @@
+[package]
+name = "kudicall-infra"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+kudicall-common = { path = "../common" }
+kudicall-domain = { path = "../domain" }
+
+# infra depends on common and domain only; never on app or api.
+# `rust_decimal` is what makes a NUMERIC(20,4) column readable as a checked
+# `Money` rather than an f64. Not a new dependency: it is
+# already the workspace's one decimal crate, and `common::Money` is built on it.
+# `json` decodes/encodes a JSONB column as `serde_json::Value` directly in a
+# `query!`/`query_as!` macro call — needed by the calls bounded context's
+# embedded bulk-dispatch queue (`calls.dispatch_queue`). Every other adapter
+# built its own JSON handling in plain Rust code (`serde_json::to_value`/
+# `from_value`) without ever binding a `Value` straight into a macro call, so
+# this gap went unnoticed until now.
+sqlx = { workspace = true, features = ["chrono", "json", "migrate", "rust_decimal"] }
+rust_decimal = { workspace = true }
+async-trait = { workspace = true }
+anyhow = { workspace = true }
+chrono = { workspace = true }
+# APNs requires HTTP/2; enable reqwest's existing protocol support for the
+# infra adapters without changing the workspace version or TLS backend.
+reqwest = { workspace = true, features = ["http2"] }
+jsonwebtoken = { workspace = true }
+hmac = { workspace = true }
+sha2 = { workspace = true }
+rand = { workspace = true }
+argon2 = { workspace = true }
+base64 = { workspace = true }
+aws-sdk-s3 = { workspace = true }
+# LiveKit room-token minting and Twirp room-service calls (calls slice, unit
+# U-C, task C8). Same 0.2 major already running in production via the legacy
+# crate — pinned at the workspace level, no second copy.
+livekit-api = { workspace = true }
+livekit-protocol = { workspace = true }
+thiserror = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+redis = { workspace = true }
+futures-util = { workspace = true }
+# `sync` for the mutex guarding the realtime pub/sub adapter's subscribed
+# connection — everything else in this crate's async surface is driven by
+# the caller's own runtime (sqlx/reqwest), so this is the first real need for
+# a tokio primitive outside tests. `time` is test-only (timeouts/sleeps in
+# the adapter's real-Redis tests) but tokio has one feature set per crate,
+# so it is declared here rather than duplicated under [dev-dependencies].
+tokio = { workspace = true, features = ["sync", "time"] }
+
+[dev-dependencies]
+tokio = { workspace = true }
+wiremock = { workspace = true }
+kudicall-common = { path = "../common", features = ["test-support"] }
+prost = { workspace = true }
